@@ -1,5 +1,21 @@
 # Gravity Unbound Changelog (formerly GravityVS)
 
+## 2.0.0.11 (2026-11-27, the settings screen fits the screen)
+
+- **The gravity core's, plating's and normalizer's settings screen keeps every button on the screen.** It was one
+  column 276 GUI pixels tall, so at the GUI of a 3440 by 1440 screen (574 by 240 GUI pixels) and of 1920 by 1080 (480
+  by 270) the Affects toggles and the Apply and Cancel buttons were below the bottom edge. Where the screen is wide
+  enough the four sections now go into two columns, split so the taller one is as short as it can be (Field and
+  Gravity left, Visuals and Affects right; Gravity alone on the right where that is shorter); two buttons share a row
+  only where both labels fit (measured with the game's font), and the presets go two to a row where four don't fit.
+  On a screen too small even for that, the sections scroll with the mouse wheel (a thin bar beside them shows where)
+  under the action row, which always shows. The settings and what Apply sends are unchanged.
+- **Measured** (pack harness `gu_settings_layout`, the main pack, all three screens opened as a right click opens
+  them): at 574 by 240 every widget (19 on the core's screen, 20 on the plating's, 16 on the normalizer's) is shown
+  and wholly on the screen, the lowest ending at 208; at 480 by 270 the same, the lowest at 242 (normalizer 230); at
+  427 by 240 (1280 by 720 at scale 3, one column) Apply and Cancel are on the screen, 6 or 7 rows are scrolled out of
+  sight at the top and 2 or 3 at the end, and every widget is shown at one end or the other.
+
 ## 2.0.0.10 (2026-11-17, Vanilla Backport 1.2)
 
 - **Vanilla Backport 1.2** moved the classes the happy ghast's sync repair names (its `ServerEntityMixin` to
