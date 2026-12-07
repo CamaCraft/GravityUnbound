@@ -27,8 +27,26 @@ public final class WorldGravity {
 
     private static final double BASE = GravityCapabilityImpl.BASE_GRAVITY_ACCEL;
 
-    /** The level's ambient entity gravity as a WORLD vector, blocks/tick^2. */
+    /** The last answer per side: every field block of a level asks this every tick, and it changes only with the level or the tick (2.0.0.12). */
+    private record Memo(Level level, long tick, Vec3 value) {
+    }
+
+    private static volatile Memo clientMemo, serverMemo;
+
+    /** The level's ambient entity gravity as a WORLD vector, blocks/tick^2 (one answer per level per tick). */
     public static Vec3 ambient(Level level) {
+        long now = level.getGameTime();
+        boolean client = level.isClientSide();
+        Memo memo = client ? clientMemo : serverMemo;
+        if (memo != null && memo.level() == level && memo.tick() == now) return memo.value();
+        Vec3 value = computeAmbient(level);
+        memo = new Memo(level, now, value);
+        if (client) clientMemo = memo;
+        else serverMemo = memo;
+        return value;
+    }
+
+    private static Vec3 computeAmbient(Level level) {
         // VS Genesis's space dimensions have none: a blending field there is the only gravity
         if (net.camacraft.camafy.compat.gravity.GravitySources.isGenesisSpace(level)) {
             return Vec3.ZERO;

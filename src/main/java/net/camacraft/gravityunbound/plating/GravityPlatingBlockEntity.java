@@ -350,6 +350,11 @@ public class GravityPlatingBlockEntity extends BlockEntity
     // tick, which the capability's grace machinery absorbs anyway.
     private @Nullable List<Entity> cachedEntities = null;
     private long entitiesCacheExpiry = Long.MIN_VALUE;
+    // the block state refreshCache last read the sides from: the same state again needs no side scan (2.0.0.12)
+    private @Nullable BlockState refreshedState = null;
+    // the client registers its plate with the field index every few ticks, not every tick (2.0.0.12)
+    private long lastRegisterTick = Long.MIN_VALUE;
+    private static final int CLIENT_REGISTER_PERIOD = 8;
 
     // True once this block entity has AUTHORITATIVE side data: loaded from NBT
     // or a server update packet, or configured server-side on placement. A
@@ -481,16 +486,20 @@ public class GravityPlatingBlockEntity extends BlockEntity
         }
 
         boolean filledDefaults = false;
-        for (Direction dir : Direction.values()) {
-            if (GravityPlatingBlock.hasDir(blockState, dir)) {
-                if (sideData[dir.ordinal()] == null) {
-                    sideData[dir.ordinal()] = SideData.createDefault();
-                    filledDefaults = true;
+        // the same block state as last time has the same sides: nothing to scan (every plate ticks this every tick)
+        if (blockState != refreshedState) {
+            for (Direction dir : Direction.values()) {
+                if (GravityPlatingBlock.hasDir(blockState, dir)) {
+                    if (sideData[dir.ordinal()] == null) {
+                        sideData[dir.ordinal()] = SideData.createDefault();
+                        filledDefaults = true;
+                    }
+                }
+                else {
+                    sideData[dir.ordinal()] = null;
                 }
             }
-            else {
-                sideData[dir.ordinal()] = null;
-            }
+            refreshedState = blockState;
         }
         // Defaults filled in here were never sent: a plate placed without its item (setBlock, a
         // schematic, a structure) or copied into a ship's shipyard before its first tick had no
@@ -526,6 +535,7 @@ public class GravityPlatingBlockEntity extends BlockEntity
 
     public void invalidateBoxCaches() {
         roughAreaBoxCache = null;
+        refreshedState = null;
         if (sideData != null) {
             for (SideData sideDatum : sideData) {
                 if (sideDatum != null) {
@@ -569,15 +579,26 @@ public class GravityPlatingBlockEntity extends BlockEntity
         }
 
         be.refreshCache(blockState);
-        net.camacraft.gravityunbound.util.GravityFieldLookup.register(world, blockPos, be);
+        long gameTime = world.getGameTime();
+        // the index keeps a source 40 ticks: a client (whose index serves its particles and fluids) refreshes its
+        // entry every few ticks, the server every tick as before
+        if (!world.isClientSide() || gameTime - be.lastRegisterTick >= CLIENT_REGISTER_PERIOD || gameTime < be.lastRegisterTick) {
+            net.camacraft.gravityunbound.util.GravityFieldLookup.register(world, blockPos, be);
+            be.lastRegisterTick = gameTime;
+        }
 
         AABB roughBox = be.getRoughEffectBox();
         AABB searchBox = roughBox;
+        AABB entitySearchBox = roughBox;
 
         Ship ship = VsTyped.managing(world, blockPos.getX(), blockPos.getY(), blockPos.getZ());
 
         if (ship != null) {
             searchBox = VsTyped.shipBoxToWorld(ship, roughBox);
+            // the server's bodies on a moving ship still stand on its pose of the last tick (ShipCarriedPose): look
+            // for them where the field was then too
+            entitySearchBox = net.camacraft.gravityunbound.util.ShipCarriedPose.worldBoxWithCarried(
+                    ship, roughBox, searchBox, !world.isClientSide());
         }
         // ambient gravity for BLENDED sides (entities blend in world space,
         // fluids/particles in this grid — see downAt)
@@ -589,11 +610,14 @@ public class GravityPlatingBlockEntity extends BlockEntity
         }
 
         List<Entity> entities = be.cachedEntities;
-        long gameTime = world.getGameTime();
         if (entities == null || gameTime >= be.entitiesCacheExpiry) {
-            entities = net.camacraft.gravityunbound.util.GCUtil.safeFieldEntityQuery(
-                    world, searchBox, EntityTags::canChangeGravity, be.cachedEntities
-            );
+            // a client takes its few candidates from one list gathered per tick for the whole level (ClientFieldCandidates):
+            // one entity query per plate per tick walked the level's entity sections for every plate of a ship
+            entities = world.isClientSide()
+                    ? net.camacraft.gravityunbound.client.ClientFieldCandidates.near(world, searchBox)
+                    : net.camacraft.gravityunbound.util.GCUtil.safeFieldEntityQuery(
+                            world, entitySearchBox, EntityTags::canChangeGravity, be.cachedEntities
+                    );
             be.cachedEntities = entities;
             // phase-offset by position hash so half the plates refresh on
             // even ticks and half on odd ones
@@ -623,6 +647,11 @@ public class GravityPlatingBlockEntity extends BlockEntity
                 continue;
             }
             Vec3 entityGravityDir = comp.getCurrGravityDirectionVec();
+            // the body's place on the ship: on the server a body the ship carries is read against the ship's pose of
+            // the last tick, the pose its position was set with (ShipCarriedPose); against the current one it is a
+            // tick of the ship's motion behind its place, off the plating at speed
+            org.joml.Matrix4dc entityToShip = ship == null ? null
+                    : net.camacraft.gravityunbound.util.ShipCarriedPose.worldToShipFor(entity, ship);
 
             boolean applies = false;
             boolean primaryApplies = false;
@@ -659,7 +688,7 @@ public class GravityPlatingBlockEntity extends BlockEntity
 
                 if (ship != null) {
                     Vector3d posJoml = new Vector3d(testingPosWorld.x, testingPosWorld.y, testingPosWorld.z);
-                    ship.getTransform().getWorldToShip().transformPosition(posJoml);
+                    entityToShip.transformPosition(posJoml);
                     testingPos = new Vec3(posJoml.x, posJoml.y, posJoml.z);
                 } else {
                     testingPos = testingPosWorld;
@@ -1244,7 +1273,7 @@ public class GravityPlatingBlockEntity extends BlockEntity
         Vec3 entityPosLocal;
         if (ship != null) {
             Vector3d posJoml = new Vector3d(entity.getX(), entity.getY(), entity.getZ());
-            ship.getTransform().getWorldToShip().transformPosition(posJoml);
+            net.camacraft.gravityunbound.util.ShipCarriedPose.worldToShipFor(entity, ship).transformPosition(posJoml);
             entityPosLocal = new Vec3(posJoml.x, posJoml.y, posJoml.z);
         } else {
             entityPosLocal = entity.position();

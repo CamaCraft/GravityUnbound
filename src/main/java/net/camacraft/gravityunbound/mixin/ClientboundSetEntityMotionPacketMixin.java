@@ -10,7 +10,6 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
@@ -20,7 +19,12 @@ import net.minecraft.world.phys.Vec3;
  * deltaMovement; the client's lerpMotion converts an incoming packet from
  * WORLD space into its own frame, so under a rotated frame the push arrived
  * rotated twice. The packed motion is rebuilt from the world-space velocity
- * after vanilla's constructor ran, with vanilla's own clamp and scale.
+ * after vanilla's constructor ran, packed by the (id, motion) constructor so
+ * that its clamp and scale, and any other mod's packing, apply: CoFH Core
+ * writes the motion as half-floats at that constructor's tail and its client
+ * reads them back as half-floats, so vanilla's 1/8000 written over them came
+ * out as NaN or hundreds of blocks a tick for a player on a turned frame
+ * (every hurt or knockback on wall or ceiling plating flung them).
  */
 @Mixin(ClientboundSetEntityMotionPacket.class)
 public abstract class ClientboundSetEntityMotionPacketMixin {
@@ -46,8 +50,9 @@ public abstract class ClientboundSetEntityMotionPacketMixin {
             return;
         }
         Vec3 world = GravityChangerAPI.movementToWorld(entity, entity.getDeltaMovement());
-        this.xa = (int) (Mth.clamp(world.x, -3.9D, 3.9D) * 8000.0D);
-        this.ya = (int) (Mth.clamp(world.y, -3.9D, 3.9D) * 8000.0D);
-        this.za = (int) (Mth.clamp(world.z, -3.9D, 3.9D) * 8000.0D);
+        ClientboundSetEntityMotionPacket packed = new ClientboundSetEntityMotionPacket(entity.getId(), world);
+        this.xa = packed.getXa();
+        this.ya = packed.getYa();
+        this.za = packed.getZa();
     }
 }

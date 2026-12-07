@@ -1,5 +1,68 @@
 # Gravity Unbound Changelog (formerly GravityVS)
 
+## 2.0.0.13 (2026-12-06, plating holds at any speed)
+
+- **The server keeps a player on a fast ship's plating.** Valkyrien Skies moves a ship to its new pose at the start of
+  the server's tick, but moves the bodies it carries at other times: the others after every level has ticked, a player
+  wherever its own ship-motion packet puts it, turned into the world with whatever pose the ship has when the packet
+  is handled (between ticks, or in the middle of one while the server waits for a chunk). So while the plates looked
+  at it, a player stood up to one and a half ticks of the ship's motion away from its place on the deck: 4 blocks at
+  80 m/s on a full-size ship, and 16 times as many of a 1/16 ship's own blocks (the ships VS Genesis's space makes).
+  Past the plating's margin the server lost the field of a player its client still held: it let the held surface go,
+  stopped counting the player as anchored, Full Stop threw it off the deck when the ship braked or climbed hard, and
+  the capsule watchdog sent the plain world's gravity every two seconds ("capsule mode stuck with no gravity influence
+  ... forcing exit", the warning in the logs of a ship arriving in space at 30 m/s). On a 1/16 ship that began at 5
+  m/s. Now the server reads a carried player at the ship-relative place its client reported (Valkyrien Skies keeps it)
+  while that report still matches where the player is, and another body the ship carries against the ship's pose of
+  the last tick, the pose it was placed with; each plate on a moving ship also looks for bodies where its field was up
+  to two ticks before (`util.ShipCarriedPose`; the plates' field test, the corner hop for mobs and the held surface's
+  region use it). The client, whose ships and bodies move together, and ships at rest are read as before; the only new
+  work is one more box per plate per server tick while its ship moves. `-Dgravityunbound.carriedPose=false` turns it
+  off.
+- **Measured** (pack harness `plating_pull`, the main pack, a player standing two blocks aft of the middle of an
+  11x11 plated deck while the ship climbs a speed ladder, brakes, accelerates, turns, climbs and stops, and walks at
+  speed): with 2.0.0.12 the server held the field of a full-size deck to 40 m/s and lost it at 80 m/s (for 100 ticks in
+  a row while cruising and 189 through the walk and the brake), Full Stop threw the player 8 times in the brake from
+  80 m/s, and the player left the floor plating in the climb at 60 m/s; on a wall the server lost it at 80 m/s and at
+  60 m/s in the acceleration, turn and climb (27 throws); on a 1/16 ship in space, floor or wall, it held at 1 and 2
+  m/s and lost it from 5 m/s to the end. With 2.0.0.13 (two runs) the server kept the field through every segment on
+  the full-size wall to 80 m/s and on the 1/16 floor to 30 m/s, with no throws and the player on the deck, and on
+  the full-size floor to 80 m/s in one run (in the other the player fell through the deck while the ship was still
+  loading on its client, before it moved); on the 1/16 wall to 30 m/s, the brake and the acceleration. The plating
+  scenarios (`plating_hover`, `plating_cruise` 100 and 300, `plating_wall_hover`, `plating_car_spin`,
+  `plating_car_cruise`, `space_plating_tiny_cruise`, `tumble_plating_tiny`) and `npc_push` pass as before.
+- **A hurt or a knockback no longer flings a player whose frame is turned.** The motion the server sends a body
+  when it is hurt or pushed (`ClientboundSetEntityMotionPacket`) is repacked in the world's axes for a body on a turned
+  frame, and Gravity Unbound wrote vanilla's packing (1/8000 of a block a tick) into the packet's fields. CoFH Core,
+  which the main pack has, packs them as half-floats in the packet's constructor and reads them back as half-floats on
+  the client, so the client read NaN, infinity or hundreds of blocks a tick: a player on a 1/16 ship's wall plating in
+  space, hurt by the vacuum every 12 ticks or so, was flung off the ship at 11 to 32 blocks a tick from 5 m/s, and a
+  hit or a knockback on wall or ceiling plating did the same anywhere. The motion is now packed by the packet's own
+  constructor, so whatever packing the pack uses applies.
+- **Measured** (`plating_pull`, with a new rig `space_turn`, a 1/16 ship's wall plating holding 20 m/s through a
+  160-tick turn at 0.23 rad/s, and the ceiling rig now catching the player at rest): with the first 2.0.0.13 build the
+  player left `space_wall` for 647 ticks from 5 m/s and `space_turn` for 346; now, in two runs, the player stayed on
+  the plating on all six rigs (floor, wall and ceiling at full size to 80 m/s, floor and wall at 1/16 to 30 m/s, the
+  turn), the server kept the field on every segment, and the pushes reached the client as the 3.9 blocks a tick the
+  server sent. The plating scenarios and `npc_push` pass.
+- **Still open:** the server sees a player on a moving ship's plating as off the ground on most ticks, so it counts
+  the player as anchored only on the ticks it lands, and its velocity grows as in a fall (what a hurt sends back to the
+  client, into the deck). In one of the two runs Full Stop threw the player 11 times at full size (in the brake, the
+  acceleration, the climb and the walk at 40 m/s) and once in the 1/16 turn's stop; the field held the player, never
+  more than 0.16 blocks off the deck.
+
+## 2.0.0.12 (2026-12-05, plating's client tick)
+
+- **A plate's client tick does far less.** Every plating block ticked on the client with an entity query of its own
+  every tick or two (a walk of the level's entity sections per plate), the dimension's ambient gravity worked out
+  again, a registration with the field index and a scan of its block state's sides, so a ship with a few hundred
+  plates cost the render thread about 2% of its time with nobody near them. Now the client gathers the entities a
+  field can act on once per tick for the whole level (the body this client moves and client-predicted items and
+  carts; `client.ClientFieldCandidates`) and each plate keeps the few whose box meets its reach; the ambient gravity
+  is worked out once per level per tick (`WorldGravity.ambient`); a client re-registers a plate every 8 ticks (the
+  index keeps a source 40); and the side scan runs only when the block state changed. The server's tick is as it
+  was, and what the fields do is unchanged.
+
 ## 2.0.0.11 (2026-11-27, the settings screen fits the screen)
 
 - **The gravity core's, plating's and normalizer's settings screen keeps every button on the screen.** It was one

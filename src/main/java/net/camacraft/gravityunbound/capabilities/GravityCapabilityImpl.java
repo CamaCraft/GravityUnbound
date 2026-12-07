@@ -4134,7 +4134,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
         double tolerance = 0.0;
         if (fieldRegionShip != null) {
             org.joml.Vector3d g = new org.joml.Vector3d(p.x, p.y, p.z);
-            fieldRegionShip.getTransform().getWorldToShip().transformPosition(g);
+            // on the server a body the ship carries stands on its pose of the last tick (ShipCarriedPose)
+            net.camacraft.gravityunbound.util.ShipCarriedPose.worldToShipFor(entity, fieldRegionShip).transformPosition(g);
             p = new Vec3(g.x, g.y, g.z);
             tolerance = 1.0;
         }
