@@ -93,7 +93,7 @@ wrapper isolates all of that.
 - Piston movement of wrapper BEs (contraption mods) needs NBT-preserving
   moves.
 
-## Relationship to GravityVS core
+## Relationship to Gravity Unbound core
 
 The framework is independent of the gravity capability — it only CONSUMES
 `GravityBlockHelper`. It should live in its own package

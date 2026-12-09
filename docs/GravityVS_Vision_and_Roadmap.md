@@ -1,10 +1,10 @@
 
 
-# GravityVS Vision and Design Roadmap
+# Gravity Unbound Vision and Design Roadmap
 
 ## Project Philosophy
 
-GravityVS should remain an **API-first project**. The included blocks,
+Gravity Unbound should remain an **API-first project**. The included blocks,
 items, and mechanics should primarily serve as reference implementations
 and debugging tools. The long-term purpose of the project is to provide
 a flexible arbitrary-gravity framework with deep Valkyrien Skies
@@ -118,7 +118,7 @@ Sticky gravity blocks are **grid-aligned but rotation-unlocked**:
 -   Example: a chest could be placed upside down and sideways on a
     wall, and still open, animate, and store items normally.
 
-This makes sticky blocks a perfect companion system for GravityVS:
+This makes sticky blocks a perfect companion system for Gravity Unbound:
 players building on walls or ceilings under rotated gravity can place
 functional blocks that match their local "down."
 
@@ -136,13 +136,13 @@ compatibility patches.
 
 ## Long-Term Vision
 
-GravityVS should become the standard gravity platform for Minecraft
+Gravity Unbound should become the standard gravity platform for Minecraft
 modding, enabling ships, planets, rotating stations, artificial gravity,
 zero-G environments, engineering systems, and entirely new gameplay
 experiences.
 
 ## Guiding Principle
 
-Every feature should expand what other mods can build. GravityVS should
+Every feature should expand what other mods can build. Gravity Unbound should
 focus on enabling creativity rather than providing large amounts of
 standalone gameplay.
