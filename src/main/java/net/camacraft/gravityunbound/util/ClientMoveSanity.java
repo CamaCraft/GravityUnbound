@@ -39,7 +39,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * <p><b>Beside a Valkyrien Skies ship</b> (2.0.0.9) the world's blocks are judged as anywhere else: they do not move,
  * and an honest client collided with them itself. The ship's own blocks are judged in the ship's space, with a
  * tolerance for what the ship moved since the client last saw it (the ship's speed at the point, or what its pose
- * really moved in the last tick, over the player's latency and three ticks more): the point must be deep in the ship
+ * really moved in a tick, the most of the last {@value #SHIP_MEMORY} ticks and more on a slow connection, over the
+ * player's latency and three ticks more; a ship that has just stopped or turned back stands still at that moment, and its rider's client still has it
+ * where it was): the point must be deep in the ship
  * at this tick's pose and at the last one's with the probes pushed out by the tolerance, or the line must cross ship
  * blocks that are thicker than the tolerance along it under both poses and all six lifts. A ship that moves more than
  * {@link #MAX_SHIP_TOLERANCE} in that time is not judged, and neither is the line through the world's blocks beside it
@@ -99,7 +101,7 @@ public final class ClientMoveSanity {
             double carried = 0.0;
             boolean fastShip = false;
             for (int i = 0; i < tolerance.length; i++) {
-                tolerance[i] = SHIP_SLACK + perTick(ships.get(i), to) * wait;
+                tolerance[i] = SHIP_SLACK + lately(player, ships.get(i), perTick(ships.get(i), to), SHIP_MEMORY + 2 * wait) * wait;
                 carried = Math.max(carried, tolerance[i]);
                 if (!(tolerance[i] <= MAX_SHIP_TOLERANCE)) fastShip = true;
             }
@@ -153,6 +155,27 @@ public final class ClientMoveSanity {
         if (before == null) return Double.POSITIVE_INFINITY;
         moved = Math.max(moved, before.distanceTo(at));
         return Double.isFinite(moved) ? moved : Double.POSITIVE_INFINITY;
+    }
+
+    /** How many ticks a ship's fastest one counts for, before what the player's connection takes. */
+    private static final int SHIP_MEMORY = 12;
+
+    /** A ship's fastest tick lately where a player was, and when that was. */
+    private record Peak(double perTick, long at) {
+    }
+
+    private static final java.util.Map<ServerPlayer, java.util.Map<Long, Peak>> PEAKS = new java.util.WeakHashMap<>();
+
+    /** The most the ship moved in one tick near this player over the last {@code memory} ticks, {@code now} included. */
+    private static double lately(ServerPlayer player, ShipRef ship, double now, int memory) {
+        long time = player.level().getGameTime();
+        java.util.Map<Long, Peak> ships = PEAKS.computeIfAbsent(player, p -> new java.util.HashMap<>());
+        if (ships.size() > 16) ships.values().removeIf(p -> time - p.at() > memory || time < p.at());
+        Peak peak = ships.get(ship.id());
+        if (peak == null || now >= peak.perTick() || time - peak.at() > memory || time < peak.at()) {
+            ships.put(ship.id(), peak = new Peak(now, time));
+        }
+        return peak.perTick();
     }
 
     // ---- the world's blocks ----------------------------------------------------------------------------------

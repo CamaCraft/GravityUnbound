@@ -1,5 +1,15 @@
 # Gravity Unbound Changelog (formerly GravityVS)
 
+## 2.0.0.14 (2026-12-23, no false refusal on a ship that turns back)
+
+- **A rider on plating is not put back when the ship under it stops or reverses.** The server checks that a player in a
+  gravity field does not move through a ship's blocks, and allows for how far the ship has moved since that player's
+  client last saw it. It took that from the ship's speed at the moment, and a ship that has just stopped or turned back
+  has none, though its rider's client still has it a block away: a player standing in a closed box on plating, on a ship
+  going from 5 m/s to -5 m/s, was refused "through a ship's blocks", put back beside the wall, and hurt by the impact
+  that jump was taken for. The ship's fastest tick of the last twelve and more, by the player's latency, counts now. A move through a ship at rest is
+  refused as before.
+
 ## 2.0.0.13 (2026-12-06, plating holds at any speed)
 
 - **The server keeps a player on a fast ship's plating.** Valkyrien Skies moves a ship to its new pose at the start of
