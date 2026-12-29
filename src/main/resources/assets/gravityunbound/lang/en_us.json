@@ -80,7 +80,6 @@
   "effect.gravityunbound.invert": "Invert Gravity",
   "effect.gravityunbound.reverse": "Reverse Gravity",
   "block.gravityunbound.plating": "Gravity Plating",
-  "block.gravityunbound.plating_dense": "Dense Gravity Plating",
   "gravity_changer.plating.item_name": "Gravity Plating (Range: %s, Force: %s)",
   "gravity_changer.plating.tooltip.0": "Generates Gravity Field",
   "gravity_changer.plating.tooltip.1": "Interact with bare hand in creative mode to open the settings screen",

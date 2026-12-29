@@ -19,16 +19,16 @@ import org.valkyrienskies.mod.common.VSGameUtilsKt;
 import org.valkyrienskies.mod.common.util.EntityLerper;
 
 /**
- * WHERE THE VEHICLE I DRIVE IS ON THE SHIP, in the ship's own frame (client to server, every tick
+ * Where the vehicle a player drives is on the ship, in the ship's own frame (client to server, every tick
  * the vanilla vehicle move packet goes).
  *
  * A vehicle its driver's client simulates (an Automobility car, a boat, a minecart) reports its
  * position with vanilla's vehicle move packet in WORLD coordinates, from a client whose ship pose
  * trails the server's by the network's delay. The server re-simulates that move against ITS pose,
  * finds the vehicle a tick of ship motion away from where the packet says, rejects the move as
- * "moved wrongly" and sends the client a correction: the driven car jumped back and forth by the
- * ship's carry every tick, never counted as on the ground or anchored, and Full Stop read the
- * jumps as the deck jolting under it and threw it off (the owner's car on plating, 2026-09-30).
+ * "moved wrongly" and sends the client a correction: the driven car would jump back and forth by
+ * the ship's carry every tick, never count as on the ground or anchored, and Full Stop would read
+ * the jumps as the deck jolting under it and throw it off.
  * Valkyrien Skies solves this for players with ship-relative positions; its vehicle packet is
  * only sent while the PLAYER's own dragging record names a ship, which lapses within a second of
  * getting in. This is the vehicle's own report: its place and heading in the ship's axes, placed
@@ -36,11 +36,11 @@ import org.valkyrienskies.mod.common.util.EntityLerper;
  * end-of-tick carry keeps it there, and the vanilla move for it is then skipped
  * ({@code ServerGamePacketListenerImplMixin}).
  *
- * The report is a client's word, and it replaces the vanilla move with its checks (2.0.0.7): it is taken only for a
+ * The report is a client's word, and it replaces the vanilla move with its checks: it is taken only for a
  * place near that ship and no further from where the server has the vehicle than a driven vehicle travels between two
  * reports ({@link #MAX_STEP}, vanilla's own limit for a vehicle move, plus the ship's travel there), and its heading is
- * wrapped and its pitch kept to a quarter turn. Before, any ship id and any numbers moved the vehicle and everyone in
- * it anywhere in the world, and a pitch of 1e30 on a ridden horse never left vanilla's angle loop on its next tick.
+ * wrapped and its pitch kept to a quarter turn. Unchecked, any ship id and any numbers would move the vehicle and
+ * everyone in it anywhere in the world, and a pitch of 1e30 on a ridden horse would never leave vanilla's angle loop.
  * A report that fails is dropped, and the vanilla move that follows it is judged as any other.
  */
 public class ShipVehicleMotionPacket {

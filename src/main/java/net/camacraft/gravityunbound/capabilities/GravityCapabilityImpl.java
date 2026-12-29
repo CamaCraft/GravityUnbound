@@ -128,7 +128,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
     private long reparamTick = Long.MIN_VALUE;
     private long reparamAdoptedTick = Long.MIN_VALUE;
 
-    // ANOTHER MOD OWNS THE MOTION (Camafy's physics claims): Gravity Unbound keeps the frame as a coordinate system
+    // Another mod owns the motion (Camafy's physics claims): Gravity Unbound keeps the frame as a coordinate system
     // (Entity.move's SELF rotation, movementToWorld / worldToMovement) and stands down from the rest (see tick()).
     //   foreignMotion: another owner claims MOTION. No velocity edits: the field's pull, friction, the transition
     //                  pull, the idle anchor (all of them living bodies' only).
@@ -139,9 +139,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
     // A vehicle another mod drives (MKW's free-roam karts claim MOTION and everything but IMPACT) keeps riding the
     // field it is in: MKW drives it in Gravity Unbound's frame and relies on the ship carrying that frame. That holds
     // on a hop too: MKW excuses a launch arc from Full Stop's impacts with IMPACT under a second owner, and the two
-    // owners' claims add up to every aspect without either holding the kart. Reading the sum as a hold (until
-    // 2026-10-02) let go of the car's ship on every hop: on plating in the Great Unknown it turned about by the twist
-    // it dropped and floated off the deck.
+    // owners' claims add up to every aspect without either holding the kart. Reading the sum as a hold would let go
+    // of the car's ship on every hop, and on plating in space the car would turn about and float off the deck.
     private static final net.minecraft.resources.ResourceLocation OWNER =
         new net.minecraft.resources.ResourceLocation("gravityunbound", "field");
     private boolean foreignMotion;
@@ -212,6 +211,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
     private double targetGravityStrength = 1.0;
     private int oppositeStableTicks = 0;
     private int fieldGraceTicks = 0;
+    // the world's own gravity (util.DimensionGravity) while no field holds this entity, else null: what plain down is in
+    // other worlds. It is no field: nothing clings to it, and it pulls nothing that has no gravity (pulledThoughWeightless)
+    private @Nullable Vec3 worldDown = null;
 
     // VS Genesis's bodies' pull on this entity in its space (celestial.CelestialGravity), worked out every tick
     public final net.camacraft.gravityunbound.celestial.CelestialGravity.EntityState celestial =
@@ -410,8 +412,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * Diagnostic: the server is about to end (or refuse to start) a player's
      * elytra flight on ITS OWN ground verdict, past the client-airborne
      * guard. Logged once a second per player with everything the guard
-     * looked at, so a "my glide cancels inside the field" report can be
-     * read off the server log.
+     * looked at, so the server log tells why a glide ended inside a
+     * field.
      */
     public void debugFlightEnd(String path, boolean serverOnGround) {
         if (!(entity instanceof net.minecraft.server.level.ServerPlayer) || entity.level().isClientSide()) {
@@ -439,9 +441,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * any entity whose box overlaps a ship it does not consider fully
      * loaded (every shipyard chunk under the box must be loaded). Such an
      * entity never moves, never lands, keeps whatever frame it snapped to
-     * and - for a chicken - flaps in place forever. Reported once a second
-     * per non-player entity under a field, so a "mobs on my ship freeze"
-     * report can be read off the server log.
+     * and - for a chicken - flaps in place forever. Logged once a second
+     * per non-player entity under a field, so mobs that freeze on a ship
+     * can be found in the server log.
      */
     private void debugShipFreeze() {
         if (entity.level().isClientSide() || entity instanceof Player
@@ -467,8 +469,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * server to the rider's client, and the client computes no gravity of
      * its own for a non-player entity ({@code shouldAcceptServerSync}
      * returns at the top of updateGravityStatus) — so the two sides run the
-     * same body on different state, and a "the moment I drove it, it sank
-     * into the ground and lost its rotation" report cannot be read off
+     * same body on different state, and why a boat sinks into the ground
+     * and loses its rotation when it is driven off cannot be told from
      * either side alone. Prints what each side believes: who owns the
      * movement, the frame and what it is chasing, the field state behind it,
      * the ground verdict, and whether the body would be inside blocks if it
@@ -871,6 +873,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
         delayApplyStrengthEffect = 1.0;
         fieldGraceTicks = 0;
         lastFieldVector = null;
+        worldDown = null;
         lastGroundNormal = null;
         groundNormalGraceTicks = 0;
         surfaceChangeCooldown = 0;
@@ -934,7 +937,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
             dbgDeficitState = "uncontrolled";
             return;
         }
-        if (fieldGraceTicks <= 0) {
+        if (!pulledThoughWeightless()) {
             dbgDeficitState = "nofield";
             return;
         }
@@ -964,10 +967,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // VS Genesis's Great Unknown implements zero-g by setting noGravity
         // on entities: vanilla travel then skips gravity ENTIRELY (the
         // attribute value never matters), so the deficit must supply the
-        // field's full pull. Measured in the field test: the core's effect
-        // arrived (fx/t=1), the frame aligned perfectly (gapDeg=0.0), and
-        // the old isNoGravity exclusion was the only thing between the
-        // player and the pull. An active field OWNS gravity.
+        // field's full pull. Leaving them out here would align their frame
+        // and still not pull them. An active field OWNS gravity.
         net.minecraft.world.entity.ai.attributes.AttributeInstance attr =
             living.getAttribute(net.minecraftforge.common.ForgeMod.ENTITY_GRAVITY.get());
         double actual = living.isNoGravity() ? 0.0
@@ -1002,9 +1003,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
         }
         double amount = currGravityStrength - 1.0;
         // Plain strength and no modifier of ours on the mob: nothing to add or clear, so no attribute lookups (two
-        // map lookups for every mob every tick, 20 ms of every 30 s with 400 mobs, 2026-10-23). The modifier is
-        // transient, so a mob only has it if this capability put it there; players are always looked at (a player
-        // revived from another may carry what its old self had).
+        // map lookups for every mob every tick otherwise). The modifier is transient, so a mob only has it if this
+        // capability put it there; players are always looked at (a player revived from another may carry what its
+        // old self had).
         if (Math.abs(amount) < 1.0E-4 && !strengthModifierApplied && !(living instanceof Player)) {
             return;
         }
@@ -1053,7 +1054,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
         if (entity instanceof Player || entity.tickCount > 3 || shouldAcceptServerSync()) {
             return;
         }
-        if (fieldGraceTicks <= 0) {
+        if (fieldGraceTicks <= 0 && worldDown == null) {
             return;
         }
         Quaternionf target = new Quaternionf();
@@ -1145,15 +1146,13 @@ public class GravityCapabilityImpl implements IGravityCapability {
             capsuleGroundNormal = gravityunbound$rotate(delta, capsuleGroundNormal);
         }
 
-        // A VEHICLE, AN ITEM, A MINECART takes the ship's FULL turn in its frame too, twist included, and keeps its
-        // yaw: the heading in the frame. The earlier design (the frame taking only the swing, the twist reaching the
-        // yaw through VS's dragger) was exact only for a ship spinning about world up: VS's "yaw delta" is a world
-        // projection, so on a ship that rolls or pitches as well the heading wandered the whole circle against the
-        // deck (the owner's video of 2026-09-30 22:55: a car on a moving, turning ship "rotating all weird ways";
-        // harness car_tumble: 179 degrees of wander while parked). A rider's ship-relative orientation is now constant
-        // by construction, living or not; VS's dragger yaw is suppressed for every attached rider
-        // (compat.VSEntityDraggerMixin) and normalizeTwist leaves a non-living rider's twist in the frame while it is
-        // attached.
+        // A vehicle, an item or a minecart takes the ship's full turn in its frame too, twist included, and keeps its
+        // yaw: the heading in the frame. Taking only the swing in the frame and passing the twist to the yaw through
+        // VS's dragger is exact only for a ship spinning about world up: VS's "yaw delta" is a world projection, so on
+        // a ship that rolls or pitches as well the heading would wander against the deck. A rider's ship-relative
+        // orientation is constant by construction, living or not; VS's dragger yaw is suppressed for every attached
+        // rider (compat.VSEntityDraggerMixin) and normalizeTwist leaves a non-living rider's twist in the frame while
+        // it is attached.
         org.joml.Quaterniond frameDelta = delta;
 
         pendingShipDelta = new Quaternionf(
@@ -1218,12 +1217,11 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // exactly like a standing rider's; VS positions the body itself.
         if (ship != null && entity instanceof Player flyer && flyer.getAbilities().flying
             && ticksSinceFieldEffect >= 2 && ticksSinceFieldEffect != Integer.MAX_VALUE) {
-            // CREATIVE FLIGHT OUT OF THE FIELD (the owner's report of 2026-09-30): no field has reached the player for
-            // two ticks, and a flyer holds no surface, so nothing of the ship holds it any more. The field's grace
-            // (FIELD_GRACE_TICKS) kept it attached, re-registered with VS's dragging every tick, and VS carried it for
-            // another 25 ticks after that: the player went on moving with the ship outside its field. Let go now
-            // (below, where the attachment ends). Two ticks, not one: a single tick without a field effect also
-            // happens inside a field on a fast ship.
+            // Creative flight out of the field: no field has reached the player for two ticks, and a flyer holds no
+            // surface, so nothing of the ship holds it any more. The field's grace (FIELD_GRACE_TICKS) would keep it
+            // attached, re-registered with VS's dragging every tick, and VS would carry it for another 25 ticks after
+            // that, moving the player with the ship outside its field. Let go now (below, where the attachment ends).
+            // Two ticks, not one: a single tick without a field effect also happens inside a field on a fast ship.
             ship = null;
         }
         boolean passenger = entity.isPassenger();
@@ -1250,10 +1248,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
             attachRotValid = false;
             if (ship == null && attachShip != null && entity instanceof Player player && player.getAbilities().flying
                 && entity.level().isClientSide() && entity.isControlledByLocalInstance()) {
-                // LEAVING THE FIELD IN CREATIVE FLIGHT (the owner's report of 2026-09-30): nothing of the ship is
-                // under the player any more, but VS keeps carrying a body for 25 ticks after it last stood on a
-                // ship, so the player went on moving with the ship outside the field. Let go now, and keep no
-                // momentum from the ship: flight has no inertia to hand it to.
+                // Leaving the field in creative flight: nothing of the ship is under the player any more, but VS keeps
+                // carrying a body for 25 ticks after it last stood on a ship, so the player would go on moving with the
+                // ship outside the field. Let go now, and keep no momentum from the ship: flight has no inertia to hand it to.
                 ShipEntities.letGo(entity, attachShip.getId(), false);
             }
         }
@@ -1342,8 +1339,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * Standing IDLE on a ship in capsule mode: pin the feet to a fixed
      * shipyard-space point. Valkyrien Skies' drag carries standing entities
      * with the ship, but its per-tick reposition accumulates a slow tangential
-     * error on rotating contraptions — "standing still on the spinning wall
-     * slowly slides me off, and sliding off carries launch velocity".
+     * error on rotating contraptions: a player standing still on a spinning
+     * wall slowly slid off it and was launched.
      * Anchoring in the SHIP's own coordinate space cannot drift, and stripping
      * the tangential velocity while pinned empties the reservoir that used to
      * discharge as a launch. Any input, jump, real push (knockback, piston) or
@@ -1384,34 +1381,13 @@ public class GravityCapabilityImpl implements IGravityCapability {
             return;
         }
 
-        // DRAGGER-AWARE TRANSFORM CHOICE. Valkyrien Skies' client
-        // EntityDragger runs AFTER the entity tick and carries dragged
-        // entities by the ship's full tick delta (computed from their
-        // tick-START position). Pinning to the CURRENT tick transform here
-        // made that carry apply TWICE: the tick-end position permanently led
-        // the anchored spot by one tick of ship motion, addedMovementLastTick
-        // no longer matched the player's real displacement, and VS's
-        // per-frame render-ride (which rewrites xo/yo/zo so the camera lands
-        // on the DRAWN ship pose) was fed inconsistent inputs — a tick-rate
-        // positional sawtooth. Invisible on the deck (identity frame skips
-        // the anchor entirely; on the down face the residual is a twist about
-        // the vertical eye arm), but on N/E/S/W wall faces the horizontal
-        // 1.62-block eye arm and the hull radius amplified it into the
-        // rotating-ship wall stutter. While VS is actively dragging, pin to
-        // the PREV-tick pose so the dragger's own carry lands the player
-        // exactly on the anchor (steady state: this setPos is a no-op and
-        // VS owns the whole carry, so its render-ride math is exact).
-        // CURRENT tick transform, deliberately. Verified against the VS
-        // 2.4.11 bytecode: on the client, ship tick transforms update and the
-        // EntityDragger runs at the TAIL of Minecraft.tick — AFTER every
-        // entity tick. So during this tick getTransform() is the pose the
-        // dragger already placed the player on at the end of last tick;
-        // pinning to it is a no-op in steady state, and the dragger's own
-        // carry (computed from the tick-START position) then lands the
-        // player exactly on the anchor at the NEW pose. Pinning to the
-        // prev-tick transform instead (round 75) moved the player one tick
-        // BACK every tick and left them permanently one tick of ship motion
-        // behind the deck.
+        // Dragger-aware transform choice. Current tick transform, deliberately. Verified against the VS 2.4.11
+        // bytecode: on the client, ship tick transforms update and the EntityDragger runs at the tail of
+        // Minecraft.tick, after every entity tick. So during this tick getTransform() is the pose the dragger
+        // already placed the player on at the end of last tick; pinning to it is a no-op in steady state, and the
+        // dragger's own carry (computed from the tick-start position) then lands the player exactly on the anchor
+        // at the new pose. Do not pin to the prev-tick transform instead: that moves the player one tick back every
+        // tick and leaves them permanently one tick of ship motion behind the deck.
         org.valkyrienskies.core.api.ships.properties.ShipTransform anchorTransform = ship.getTransform();
 
         if (shipAnchorPos == null || shipAnchorShipId != ship.getId()) {
@@ -1446,7 +1422,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
     }
 
     /**
-     * Last line of defense for "the spheres never went away": capsule mode
+     * Last line of defense against a capsule that never ends: capsule mode
      * active for two full seconds with NO gravity influence at all (no field,
      * no grace, no held surface, default base gravity, not riding anything)
      * cannot be a legitimate state — the frame should long have converged and
@@ -1487,17 +1463,13 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // A FIELD IS AN INFLUENCE EVEN WHEN THE GRACE COUNTER SAYS IT IS NOT.
         //
         // fieldGraceTicks is SERVER bookkeeping. On a client's copy of a ridden
-        // vehicle it reads 0 the entire time the vehicle is inside a field --
-        // measured, not assumed: every client sample in the field logs is
-        // "grace=0 held=null" while the same line's field= carries a live
-        // sideways or upward pull. So the four tests below all pass inside a
+        // vehicle it reads 0 the entire time the vehicle is inside a field,
+        // whichever way that field pulls. So the four tests below all pass inside a
         // field, and without this one the watchdog "rescued" a vehicle that was
         // legitimately upside down under a ceiling field, forced its frame back
         // to DOWN, and was overwritten by the next server sync a tick later --
         // gravity releasing and snapping back twice a second for as long as the
-        // driver stayed in the field. Reported from play exactly that way, and
-        // the log carries 26 of this method's own warnings to prove it,
-        // several of them reading "dir=up".
+        // driver stayed in the field.
         //
         // The target vector is the right test because it is the one piece of
         // field state the client genuinely maintains for a remote entity, and
@@ -1508,13 +1480,12 @@ public class GravityCapabilityImpl implements IGravityCapability {
             && targetGravityVector.distanceToSqr(DOWN) > 1.0E-6;
 
         // a ship attachment is a reason for a turned frame of its own: the frame carries the ship's turn. A client's
-        // copy of a car parked on a ship's plating computes no field (the server does) and was "healed" back upright
-        // every 40 ticks, its heading paying for it, then put back by the next sync: a 60 degree flick of the model
-        // every two seconds (harness car_spin60, 2026-10-01)
+        // copy of a car parked on a ship's plating computes no field (the server does), so without this it would be
+        // "healed" back upright every 40 ticks, its heading paying for it, then put back by the next sync
         boolean influenced = fieldGraceTicks > 0
             || pulledSomewhere
             || lastGroundNormal != null
-            || !baseGravityDirection.equals(DOWN)
+            || turnedAtRest()
             || entity.getVehicle() != null
             || attachShip != null;
         if (influenced || !useCapsuleCollision()) {
@@ -1702,8 +1673,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // non-player entity, and the rider's client too for a vehicle it
         // controls — a ridden boat's position is CLIENT-sent, so a
         // server-side step alone is overwritten by the next
-        // ServerboundMoveVehiclePacket, which is exactly why this was
-        // reported while RIDING. Both sides stepping is safe: the step
+        // ServerboundMoveVehiclePacket, so a RIDDEN vehicle stayed inside
+        // the blocks. Both sides stepping is safe: the step
         // clears the overlap that is there, a clear box yields no offset at
         // all, and both read the same synced frame, so they converge.
         if (entity instanceof Player) {
@@ -1720,18 +1691,10 @@ public class GravityCapabilityImpl implements IGravityCapability {
         if (offset.lengthSqr() < 1.0E-12) {
             return;
         }
-        // THE BODY IS ALREADY MOVED, inside clearFromBlocks, which ends with
-        // entity.setPos(position().add(offset)) and hands the offset back. So
-        // this shifts ONLY the interpolation start, by the same amount, and
-        // that is the whole of what is needed: both ends of the render lerp
-        // then move together and no slide is drawn.
-        //
-        // A second setPos was added here on 2026-09-21 in the belief that the
-        // body was never moved. It was wrong -- it double-applied the step,
-        // putting the body twice as far off the face and drawing a one-frame
-        // slide of the same size in the opposite direction, which is the
-        // symptom it was meant to remove. Do not add it back without checking
-        // line 4437 first.
+        // The body is already moved, inside clearFromBlocks, which ends with entity.setPos(position().add(offset))
+        // and hands the offset back. So this shifts only the interpolation start, by the same amount: both ends of
+        // the render lerp then move together and no slide is drawn. Do not add a second setPos here: it would apply
+        // the step twice and draw a one-frame slide in the opposite direction.
         entity.xo += offset.x;
         entity.yo += offset.y;
         entity.zo += offset.z;
@@ -1798,7 +1761,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // made gravity stay glued to a plate face after walking OFF the plating
         // (until a jump broke the probe). Field influence has a grace window of
         // its own, so releasing here the moment fields are gone is correct.
-        boolean gravityActive = fieldGraceTicks > 0 || !baseGravityDirection.equals(DOWN);
+        boolean gravityActive = fieldGraceTicks > 0 || turnedAtRest();
         if (!gravityActive) {
             lastGroundNormal = null;
             groundNormalGraceTicks = 0;
@@ -1935,7 +1898,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // exactly this — re-adopt the plane actually being stood on, under
         // the same relative endorsement gate as the other adoptions. The
         // held-face probe below would otherwise keep confirming the old
-        // face forever ("walking the stair ramp keeps snapping wrong").
+        // face forever, and walking up a stair ramp kept snapping back.
         if (held && capsuleGrounded && capsuleGroundNormal != null) {
             if (capsuleGroundNormal.dot(heldNormal) < 0.8
                 && capsuleGroundNormal.dot(fieldUp) > 0.2
@@ -2103,8 +2066,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
         if (lastGroundNormal != null && !capsuleGrounded && moved.dot(lastGroundNormal) < -0.08) {
             // ...but only when NOTHING is under the feet: an ordinary jump's
             // DESCENT also moves against the held normal, and clamping the
-            // grace there unsnapped every hop mid-air ("jumping immediately
-            // unsnaps with no smoothing"). A longer look along the held
+            // grace there unsnapped every hop mid-air, with no smoothing.
+            // A longer look along the held
             // down separates the cliff (nothing under — release fast, the
             // field must catch the fall) from the jump (the plate is still
             // right there — keep the hold through the whole arc).
@@ -2133,16 +2096,16 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * the choice is locked for {@link #SURFACE_CHANGE_COOLDOWN_TICKS} while the
      * frame finishes rotating. Without this, transitions oscillated — at a
      * corner the two faces alternately win the probe while the player is
-     * pushed around by the half-rotated frame's controls, which was the
-     * "camera snaps back and forth between the faces and I cannot move
-     * forward" deadlock at plate-field boundaries. A same-face refresh (the
+     * pushed around by the half-rotated frame's controls: at plate-field
+     * boundaries the camera snapped back and forth between the faces and the
+     * player could not move forward. A same-face refresh (the
      * overwhelmingly common case) never starts a commitment window.
      */
     private void adoptGroundNormal(Vec3 normal) {
         // anti-flap: hovering at a convex edge, the hold releases and the
         // probes immediately re-find the face just left — adopt/release
-        // cycled every few ticks ("snaps back and forth rapidly when moving
-        // slowly between two faces"). Returning to a recently-released face
+        // cycled every few ticks, so walking slowly between two faces snapped
+        // back and forth. Returning to a recently-released face
         // requires actually STANDING on it again.
         if (recentReleasedTicks > 0 && recentReleasedNormal != null
             && recentReleasedNormal.dot(normal) > 0.95 && !capsuleGrounded) {
@@ -2355,8 +2318,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * was merely PERPENDICULAR to it — but plate fields extend sideways
      * (invisible trigger bleed) and their whole range outward, so a player
      * standing upright on plain ground inside a sideways field had their frame
-     * yanked toward the plate: "spheres stay after leaving the field", getting
-     * stuck on nothing while walking, clinging to walls. Standing on a surface
+     * yanked toward the plate: the capsule stayed on after the field, got
+     * stuck on nothing while walking, and clung to walls. Standing on a surface
      * now always means standing on it; fields orient the player when airborne,
      * and walls are adopted through the explicit corner transitions.
      */
@@ -2420,7 +2383,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // A no-gravity entity (VS Genesis's space) inside a field is pulled by the field pull
         // deficit along the lagging frame, so it needs the same correction; outside one nothing
         // pulls it and there is nothing to correct.
-        if (living.isFallFlying() || (living.isNoGravity() && fieldGraceTicks <= 0) || entity.isInWater() || entity.isInLava()
+        if (living.isFallFlying() || (living.isNoGravity() && !pulledThoughWeightless()) || entity.isInWater() || entity.isInLava()
             || entity.isPassenger()) {
             return;
         }
@@ -2495,8 +2458,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
         }
 
         // in fluid, currents must be able to push: the brake ate the
-        // ~0.005/tick flow push every tick ("flowing liquids can't push
-        // capsule players") — vanilla's own fluid friction governs here
+        // ~0.005/tick flow push every tick, and flowing liquids could not
+        // push capsule players. Vanilla's own fluid friction governs here
         if (entity.isInWater() || entity.isInLava()) {
             return;
         }
@@ -2546,10 +2509,10 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * cardinal frame when the field is cardinal.
      */
     /**
-     * IDLE FAST PATH (2026-10-17): the frame is exactly the vanilla one and nothing is pulling it anywhere (no field
-     * target but plain down, no held surface, no ship attached or anchored, no ship carry pending, no override, no
-     * reported client frame, not a passenger, no synced target but the identity): {@link #advanceVisualRotation} would
-     * compute the identity target, step nothing, re-express nothing and unwind nothing. Only its bookkeeping is kept.
+     * Idle fast path: the frame is exactly the vanilla one and nothing is pulling it anywhere (no field target but plain
+     * down, no held surface, no ship attached or anchored, no ship carry pending, no override, no reported client frame,
+     * not a passenger, no synced target but the identity): {@link #advanceVisualRotation} would compute the identity
+     * target, step nothing, re-express nothing and unwind nothing. Only its bookkeeping is kept.
      * Off with {@code Performance.idleEntityFastPaths}.
      */
     private boolean frameSettledPlain() {
@@ -2707,16 +2670,13 @@ public class GravityCapabilityImpl implements IGravityCapability {
                     compensateFrameChange(riderOld, visualRotation);
                 }
                 Quaternionf wasRiding = new Quaternionf(visualRotation);
-                // RIDING WITH THE SHIP (the owner's report of 2026-10-01: seated in a car on the plating of a fast
-                // Clockwork rotor, the camera stuttered and the player stopped facing the car's forward, worse the
-                // faster it spun). A vehicle held to a ship takes the ship's whole turn into its frame every tick
-                // (applyShipAttachCarry). The rider wears that frame, and the step below used to be compensated in
-                // full -- the ship's turn included -- so the rider's look was held fixed in the WORLD while the car
-                // turned with the rotor under it: 72 degrees a tick at 240 RPM, also too big to sweep (atomic below),
-                // so the view stepped once a tick. The ship's turn is not the rider's to cancel: like a standing
-                // rider's, its view turns with the deck. So the old frame is carried through the same turn first,
-                // and only what is left (the vehicle's own tilt toward its field, a re-parametrization) is
-                // compensated -- for a vehicle simply riding the rotor, nothing.
+                // Riding with the ship. A vehicle held to a ship takes the ship's whole turn into its frame every tick
+                // (applyShipAttachCarry). The rider wears that frame; if the step below compensated it in full, the ship's
+                // turn included, the rider's look would be held fixed in the world while the car turned with the ship under
+                // it, and on a fast rotor the view would step once a tick. The ship's turn is not the rider's to cancel:
+                // like a standing rider's, its view turns with the deck. So the old frame is carried through the same turn
+                // first, and only what is left (the vehicle's own tilt toward its field, a re-parametrization) is
+                // compensated: for a vehicle simply riding the rotor, nothing.
                 Quaternionf carriedFrom = gravityunbound$carriedWithVehicle(riddenComp, wasRiding);
                 visualTarget.set(riddenComp.getVisualRotation());
                 visualRotation.set(visualTarget);
@@ -2733,9 +2693,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
                     // frame stops interpolating entirely. Doing that every tick
                     // the vehicle turned made the rider's camera a STEP
                     // function at tick rate -- fifteen degrees at a time, 20 Hz,
-                    // no matter the frame rate. Reported from play as the
-                    // rotation "running at a lower frame rate" on a machine
-                    // holding over 200 fps.
+                    // no matter the frame rate.
                     //
                     // It was collapsed because compensateFrameChange shifts
                     // yRot AND yRotO by the same delta, so the compensation is
@@ -2757,9 +2715,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
                     // turn across one tick, and at 180 the slerp's axis and the
                     // yaw's direction are both ambiguous, so they can pick
                     // opposite ways round: the rider spins and snaps back.
-                    // Reported from play, in slow motion, on exactly the
-                    // top/bottom-to-side transitions where that twist is
-                    // non-zero.
+                    // It happens on the top/bottom-to-side transitions, where
+                    // that twist is non-zero.
                     //
                     // So match the vehicle: adopt a big step atomically, sweep
                     // a small one. The chase is capped at 30 degrees a tick, so
@@ -2857,8 +2814,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
             // sides), and the chase's world-velocity re-expression below
             // must NEVER run for them: their deltaMovement is world-space,
             // and re-expressing it each chase tick bent the trident's real
-            // velocity for the whole transit through a field (the
-            // "teleports around before settling" desync).
+            // velocity for the whole transit through a field, and it
+            // jumped about before it settled.
             visualRotation.set(visualTarget);
             lastChaseTarget.set(visualTarget);
             return;
@@ -2914,8 +2871,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
             // SURFACE GLUE: standing on a held surface whose normal the
             // target actually points along, track at high gain — the stood-on
             // face is a clean, physically-anchored signal, and the
-            // proportional lag (rate/gain) was the constant ~25-30 deg tilt
-            // on rotating ships (screenshot evidence). SELF-LIMITING: the
+            // proportional lag (rate/gain) would show as a constant 25-30 deg
+            // tilt on rotating ships. SELF-LIMITING: the
             // gain rises ONLY while the target agrees with the surface
             // (dot > 0.95); any flicker toward a stale field vector falls
             // back to the smooth gains below and gets smeared out exactly
@@ -2954,8 +2911,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // otherwise be dragged with the rotating frame — which fabricated
         // momentum out of thin air: releasing from a rotated surface swung the
         // built-up velocity through world space as the frame chased back
-        // upright (the "slid off the spinning contraption and got LAUNCHED far
-        // away" bug), and every face transition rotated momentum TWICE (once
+        // upright (whoever slid off a spinning contraption was launched far
+        // away), and every face transition rotated momentum TWICE (once
         // implicitly here, once explicitly in rotateVelocityAcrossSurfaceChange
         // — which undid the concave up-the-wall conversion and overshot convex
         // edges). The explicit face-change rotation is now the single owner of
@@ -3000,11 +2957,15 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // and near walls the head could spend a frame inside a block (camera
         // clipping, hitbox tip phasing). After a significant chase step,
         // depenetrate immediately at the current position.
+        // An item or an orb turns about its feet, into the floor it lies on, and the game moves one at rest only every
+        // fourth tick: until then it counted as buried, and was pushed out of the floor's far side.
         float stepMoved = angleBetween(frameBefore, visualRotation);
+        boolean loose = entity instanceof net.minecraft.world.entity.item.ItemEntity
+            || entity instanceof net.minecraft.world.entity.ExperienceOrb;
         if (stepMoved > (float) Math.toRadians(1.5)
             && useCapsuleCollision()
             && !foreignHold
-            && entity.level().isClientSide() && entity.isControlledByLocalInstance()
+            && (loose || entity.level().isClientSide() && entity.isControlledByLocalInstance())
         ) {
             net.camacraft.gravityunbound.util.CapsuleCollider.Result resolved =
                 net.camacraft.gravityunbound.util.CapsuleCollider.collide(
@@ -3124,7 +3085,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
             // turns by the residual. Capped at EXACT_ANCHOR_ANGLE, so it is
             // 0.15 degrees per settle rather than a lurch; four settles round
             // a plated cube is most of a degree of heading that nobody asked
-            // for, which is the shape of "my yaw is always slightly offset".
+            // for, and the yaw stays slightly off for good.
             //
             // The sibling branch at the bottom of this method has published
             // since it was written. This one simply never did.
@@ -3154,7 +3115,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
             // BOTH vanilla step-up and entity collision live -- so the client
             // stopped being able to drive a vehicle up a slope block or over
             // another vehicle, and only a relog (a fresh capability at
-            // identity) fixed it. Reported from play as exactly that pair.
+            // identity) fixed it.
             //
             // needsSync rather than waiting for the deadband: maybeSendSync
             // only sends on its own when the target has moved more than 0.05
@@ -3181,9 +3142,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
         // the SERVER runs it -- while the sync packet carries visualTarget and
         // no yaw, and a ridden vehicle's yaw is client-authoritative. The
         // client therefore receives the untwisted frame and keeps its own yaw,
-        // and the world heading turns by the whole twist. Reported from play
-        // as the yaw snapping to a world-axis 90 degrees when driving from one
-        // gravity-plated face of a 45-degree ship onto another.
+        // and the world heading turns by the whole twist: the yaw would snap
+        // to a world-axis 90 degrees when driving from one gravity-plated face
+        // of a 45-degree ship onto another.
         //
         // Gated on being ON A SHIP rather than on a tilt threshold, because
         // the failure is not about steepness: a LEVEL hull yawed off the world
@@ -3283,10 +3244,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
         }
         // The client player owns its own frame and does its own unwinding, and so does a vehicle the local player
         // drives (simulatedHere): this client unwinds its twist itself (normalizeTwist runs here for it), so the
-        // server's total is an echo of a re-parametrization this side has already made. Applied on top it turned the
-        // car (and MKW's follow camera with it) by the twist a second time for a moment, until the next frames put it
-        // back: the yaw flick on driving out of a field (the owner's video of 2026-10-03), back since this client
-        // started simulating the car it drives (2026-10-01). Still recorded, so getting out doesn't apply the total.
+        // server's total is an echo of a re-parametrization this side has already made. Applied on top it would turn
+        // the car (and MKW's follow camera with it) by the twist a second time for a moment, until the next frames put
+        // it back: a yaw flick on driving out of a field. Still recorded, so getting out doesn't apply the total.
         if (simulatedHere()) {
             syncedFrameYawReparam = total;
             return;
@@ -3329,9 +3289,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * exactly that pair: it builds the view from the RIDER's render frame and
      * the VEHICLE's yaw, carrying the yaw shift the same frame it lands. Old
      * frame, new yaw: the view turns by the whole twist for every frame until
-     * the rider's tick, then sweeps back as the rider adopts. Reported from play
-     * as the camera and player model snapping sideways for a moment and back
-     * into line with the kart, at the settle after every field release.
+     * the rider's tick, then sweeps back as the rider adopts. The camera and the
+     * player model would snap sideways for a moment and back into line with the
+     * kart, at the settle after every field release.
      *
      * <p>So the rider is re-parametrized here, with the identical twist and the
      * identical yaw compensation, so that frame and yaw move together on both
@@ -3356,13 +3316,11 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * Records that this vehicle re-parametrized its frame by {@code delta} (frame := delta * frame, its yaw shifted by
      * compensateFrameChange) this tick, for its riders to take at once in their own tick (the rider block of
      * advanceVisualRotation). A vehicle's frame and yaw move together and it is drawn unchanged; a rider adopting the
-     * new frame in the usual way took the matching yaw shift spread over the tick (only a step over 45 degrees counts
-     * as atomic) while the twisted frame was drawn at once, so for one tick the rider, and MKW's follow camera with
-     * it, swung away from the car by the whole twist and slid back. Reported from play (2026-10-03) as the car and the
-     * camera turning for a moment and snapping back while the player model kept facing forward, on driving out of a
-     * field (harness car_field_exit, the lane that steers inside the field: 14.9 degrees in one frame). Since
-     * 2026-10-01 the client unwinds the car it drives itself (normalizeTwist), so this happens on the client, not
-     * only on the server's packets (syncFrameYawReparam, which re-parametrizes its riders directly).
+     * new frame in the usual way would take the matching yaw shift spread over the tick (only a step over 45 degrees
+     * counts as atomic) while the twisted frame is drawn at once, so for one tick the rider, and MKW's follow camera
+     * with it, would swing away from the car by the whole twist and slide back. The client unwinds the car it drives
+     * itself (normalizeTwist), so this happens on the client, not only on the server's packets
+     * (syncFrameYawReparam, which re-parametrizes its riders directly).
      */
     private void noteReparamTwist(Quaternionf delta) {
         if (entity == null || entity instanceof LivingEntity) {
@@ -3581,14 +3539,10 @@ public class GravityCapabilityImpl implements IGravityCapability {
             // design, because changing the heading is the whole point of a
             // release. So the yaw shift is permanent, it lands in one step at
             // the edge, and the driver keeps going in the new direction.
-            // Reported from play: "as I approach the edge of the cube going
-            // straight forward, all of a sudden my yaw is rotated to the right
-            // and my vehicle continues driving in that offset direction."
             //
-            // And it fires on the top face ONLY, which is why the author sees
-            // N->E->S->W->N as flawless: riddenUp is the face normal exactly,
-            // so its y is 1 on the top, -1 on the bottom and 0 on all four
-            // sides. One of six passes the gate.
+            // And it fires on the top face ONLY: riddenUp is the face normal
+            // exactly, so its y is 1 on the top, -1 on the bottom and 0 on all
+            // four sides. One of six passes the gate.
             //
             // The grace counter is the missing half of the test. A release is
             // reached by the field STOPPING: resolveGravityTarget holds
@@ -3718,8 +3672,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
 
     /**
      * {@code angleBetween(a, b) > angle}, given cos(angle / 2), without the arc cosine: 2 acos(|dot|) exceeds the angle
-     * exactly when |dot| is below cos(angle / 2). maybeSendSync asks it for every entity every tick, where the acos
-     * was 40 ms of every 30 s with 400 mobs (pack harness perf_pack, 2026-10-23).
+     * exactly when |dot| is below cos(angle / 2). maybeSendSync asks it for every entity every tick, where the acos adds
+     * up with many mobs.
      */
     private static boolean angleExceeds(Quaternionf a, Quaternionf b, double cosHalfAngle) {
         float dot = Math.abs(a.x() * b.x() + a.y() * b.y() + a.z() * b.z() + a.w() * b.w());
@@ -3738,12 +3692,11 @@ public class GravityCapabilityImpl implements IGravityCapability {
         if (entity == null || !entity.level().isClientSide() || GCUtil.isClientPlayer(entity)) {
             return false;
         }
-        // A vehicle this client drives (the local player's Automobility car, boat, minecart) is
-        // simulated HERE, like the local player's own body: its fields, its ship attachment and
-        // its ride with the ship are computed on this side, or the car the player drives on a
-        // ship's plating was neither held to the deck nor carried with its whole step by this
-        // client, and the server's copy of it (fed from here) was thrown about (the owner's
-        // report of 2026-09-30). Living mounts keep following the server: their AI runs there.
+        // A vehicle this client drives (the local player's Automobility car, boat, minecart) is simulated here, like
+        // the local player's own body: its fields, its ship attachment and its ride with the ship are computed on
+        // this side. Otherwise the car the player drives on a ship's plating is neither held to the deck nor carried
+        // with its whole step by this client, and the server's copy of it (fed from here) is thrown about. Living
+        // mounts keep following the server: their AI runs there.
         return !(entity.isControlledByLocalInstance() && !(entity instanceof LivingEntity));
     }
 
@@ -3797,6 +3750,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
                 // survives from before mounting
                 fieldGraceTicks = vehicleComp.fieldGraceTicks;
                 lastFieldVector = vehicleComp.lastFieldVector;
+                worldDown = vehicleComp.worldDown;
                 fieldAnchorShip = null;
                 fieldAnchorLocalDown = null;
                 fieldAnchorLocalPos = null;
@@ -3811,21 +3765,19 @@ public class GravityCapabilityImpl implements IGravityCapability {
         targetGravityStrength = baseGravityStrength * net.camacraft.gravityunbound.util.PerfSwitches.gravityStrengthMultiplier();
 
         tempEffects.clear();
-        // per-dimension ambient gravity (config / API): a LOW-priority
-        // effect so any plating/core/normalizer field overrides it
-        Vec3 dimensionDown = net.camacraft.gravityunbound.util.DimensionGravity.downFor(entity.level());
-        // IDLE FAST PATH (2026-10-17): when nothing below could queue an effect (no field reached the entity, no
-        // dimension gravity, no gravity item in hand, no status effect, no cling boots: nothingToGather) the lookups
-        // are skipped; the list stays empty, as the lookups would have left it
-        if (dimensionDown != null || !nothingToGather()) {
+        // the world's own gravity (config, API or the body the world is), or null for plain down. Not an effect like a
+        // field's: it holds where none does, below. The potions turn it and keep its strength
+        Vec3 ownDown = net.camacraft.gravityunbound.util.DimensionGravity.downFor(entity.level());
+        double ownStrength = ownDown == null ? 1.0
+            : net.camacraft.gravityunbound.util.DimensionGravity.strengthFor(entity.level());
+        Vec3 restingDown = ownDown != null && baseGravityDirection.equals(DOWN) ? ownDown : baseGravityDirection;
+        worldDown = null;
+        // Idle fast path: when nothing below could queue an effect (no field reached the entity, no gravity item in
+        // hand, no status effect, no cling boots: nothingToGather) the lookups are skipped; the list stays empty, as
+        // the lookups would have left it
+        if (!nothingToGather()) {
             isFiringUpdateEvent = true;
             try {
-                if (dimensionDown != null) {
-                    this.applyGravityDirectionEffect(
-                        dimensionDown, RotationParameters.getDefault(), 100.0, false,
-                        net.camacraft.gravityunbound.util.DimensionGravity.strengthFor(entity.level()), true
-                    );
-                }
                 for (ItemStack handSlot : entity.getHandSlots()) {
                     Item item = handSlot.getItem();
                     if (item instanceof GravityAnchorItem anchorItem) {
@@ -3848,7 +3800,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
                             this.applyGravityDirectionEffect(
                                 Vec3.atLowerCornerOf(dirEffect.gravityDirection.getNormal()),
                                 null,
-                                amplifier + 1.0
+                                amplifier + 1.0, false, ownStrength
                             );
                         }
                     }
@@ -3858,8 +3810,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
                         // the already-inverted result a few ticks later — a
                         // permanent flip-flop limit cycle
                         this.applyGravityDirectionEffect(
-                            baseGravityDirection.scale(-1),
-                            null, 5
+                            restingDown.scale(-1),
+                            null, 5, false, ownStrength
                         );
                     }
                     GravityMobEffects.INCREASE.get().apply(livingEntity, this);
@@ -3906,8 +3858,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
             // BOUNDED: the pocket between two faces is crossed in a few
             // ticks. Walking along a surface OUT of the plated region kept
             // qualifying as surface-walking, so the bleed pull followed the
-            // player meters past the field ("walked off the plating and was
-            // still pulled upward until well away"). Sustain briefly, then
+            // player meters past the field: they were still pulled upward
+            // well away from the plating. Sustain briefly, then
             // treat as no field.
             // NO EDGE TO ROUND. The pocket the sustain exists for lies
             // between TWO plated faces, and it is the neighbouring face's
@@ -3915,8 +3867,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
             // carries the body across. Off the END of a flat plated run
             // there is no second face: the only bleed still reaching is the
             // one we just left, pointing exactly where it always did, and
-            // sustaining it only drags the pull a metre past the plating
-            // ("walking off the plating doesn't drop me"). Compared against
+            // sustaining it only drags the pull a metre past the plating,
+            // where the player should already fall. Compared against
             // the field that WAS holding us rather than the held face's
             // normal, so a plate blended with the dimension's own gravity
             // (whose direction is not the face normal) is judged on the
@@ -3966,14 +3918,19 @@ public class GravityCapabilityImpl implements IGravityCapability {
             else {
                 // just left the field with no surface underfoot: keep the
                 // pull briefly (jumps, edge pockets). Grounded WITHOUT a held
-                // surface = walked off onto plain ground: release in 2 ticks
-                // (the "gravity takes a second to update" delay).
+                // surface = walked off onto plain ground: release in 2 ticks,
+                // or gravity would take a second to change.
                 if ((capsuleGrounded || entity.onGround()) && fieldGraceTicks > 2) {
                     fieldGraceTicks = 2;
                 }
                 fieldGraceTicks--;
                 targetGravityVector = lastFieldVector;
             }
+        }
+        else if (ownDown != null) {
+            worldDown = ownDown;
+            targetGravityVector = restingDown;
+            targetGravityStrength *= ownStrength;
         }
 
         snapPhysicsDirection();
@@ -3982,11 +3939,11 @@ public class GravityCapabilityImpl implements IGravityCapability {
     }
 
     /**
-     * IDLE FAST PATH (2026-10-17): true when the effect lookups of {@link #updateGravityStatus} could not add an
-     * effect this tick, so they are skipped: no field source queued anything (fields push their effects onto the
-     * entities in reach; {@code delayApplyDirEffects}), no strength effect is queued, no gravity anchor item is in a
-     * hand, and a living entity has no status effect at all, no cling state to release and no Surface Cling boots
-     * (checked by one tag lookup). Off with {@code Performance.idleEntityFastPaths}.
+     * Idle fast path: true when the effect lookups of {@link #updateGravityStatus} could not add an effect this tick, so
+     * they are skipped: no field source queued anything (fields push their effects onto the entities in reach;
+     * {@code delayApplyDirEffects}), no strength effect is queued, no gravity anchor item is in a hand, and a living
+     * entity has no status effect at all, no cling state to release and no Surface Cling boots (checked by one tag
+     * lookup). Off with {@code Performance.idleEntityFastPaths}.
      */
     private boolean nothingToGather() {
         if (!net.camacraft.gravityunbound.util.PerfSwitches.idleFastPaths()) {
@@ -4040,8 +3997,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
     // design, so an entity resting on a surface still inside a plate's
     // remembered column kept refreshing its own grace — probe, sustain,
     // gravity active, probe — indefinitely after the plate was broken or
-    // switched off. Measured in the game test: a boat whose plating was
-    // removed under it never came upright again.
+    // switched off: a boat whose plating is removed under it would never
+    // come upright again.
     private int ticksSinceFieldEffect = Integer.MAX_VALUE;
     private static final int SUSTAIN_WITHOUT_EFFECT_TICKS = 60;
 
@@ -4078,7 +4035,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
         }
         org.joml.Vector3d seat = new org.joml.Vector3d(vehicle.getX(), vehicle.getY(), vehicle.getZ());
         ship.getTransform().getWorldToShip().transformPosition(seat);
-        boolean fielded = vehicleComp.isGravityOverridden()
+        boolean fielded = vehicleComp.isInField() || vehicleComp.turnedAtRest()
             || net.camacraft.gravityunbound.util.GravityFieldLookup.hasEntityFieldAt(
                 entity.level(), net.minecraft.core.BlockPos.containing(seat.x, seat.y, seat.z));
         if (!fielded) {
@@ -4134,7 +4091,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
         double tolerance = 0.0;
         if (fieldRegionShip != null) {
             org.joml.Vector3d g = new org.joml.Vector3d(p.x, p.y, p.z);
-            // on the server a body the ship carries stands on its pose of the last tick (ShipCarriedPose)
+            // on the server a carried player's place lags behind the ship's pose (ShipCarriedPose)
             net.camacraft.gravityunbound.util.ShipCarriedPose.worldToShipFor(entity, fieldRegionShip).transformPosition(g);
             p = new Vec3(g.x, g.y, g.z);
             tolerance = 1.0;
@@ -4196,7 +4153,23 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * from overriding a field's pull.
      */
     public boolean isGravityOverridden() {
-        return fieldGraceTicks > 0 || !baseGravityDirection.equals(DOWN);
+        return fieldGraceTicks > 0 || worldDown != null || !baseGravityDirection.equals(DOWN);
+    }
+
+    /** Whether gravity is other than plain down for this entity with no field about: one of its own, or its world's. */
+    private boolean turnedAtRest() {
+        return !baseGravityDirection.equals(DOWN)
+            || worldDown != null && worldDown.distanceToSqr(DOWN) > 1.0E-6;
+    }
+
+    /**
+     * Whether this mod pulls the entity although it is flagged no-gravity: in a field, and by the world's own gravity
+     * in a world that is weightless itself ({@link #pullsWeightlessThings}: VS Genesis's space flags everything in it).
+     * Anywhere else the flag is the entity's own, a bee's, a parrot's or an allay's in the air, and on a moon they fly
+     * as they do on Earth.
+     */
+    public boolean pulledThoughWeightless() {
+        return fieldGraceTicks > 0 || worldDown != null && pullsWeightlessThings(entity.level());
     }
 
     /**
@@ -4489,7 +4462,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
                 // nothing else. The legacy reposition below also rewrites the
                 // entity's yaw/pitch with per-cardinal conventions: orbiting
                 // projectiles crossed cardinals constantly and their models
-                // snap-flipped at every crossing ("trident flipping all over"),
+                // snap-flipped at every crossing,
                 // while the position adjustments read as jolts/teleports.
                 // The legacy path remains only for identity-frame entities
                 // (an instant cardinal flip before any frame motion).
@@ -4549,9 +4522,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
                         // all 24 adjacent face pairs of a cube: every side-to-
                         // side pair is 0, north-to-bottom is 0, bottom-to-north
                         // is 0, top-to-north is 180 and bottom-to-east/west is
-                        // 90 -- which is exactly the set of transitions reported
-                        // as turning the vehicle the wrong way, including the
-                        // ones reported as FINE.
+                        // 90: those three turned the vehicle the wrong way, and
+                        // the others didn't.
                         //
                         // normalizeTwist already removes that residue, as a
                         // re-parametrization: it twists the frame and shifts yaw
@@ -4567,10 +4539,9 @@ public class GravityCapabilityImpl implements IGravityCapability {
                         // So do it HERE instead, at the cardinal crossing: an
                         // event both sides see, because the cardinal is in the
                         // sync packet. Both halves move in the same tick, which
-                        // is what keeps it invisible -- and is the difference
-                        // from the version removed in A8, which moved only the
-                        // yaw and left the frame to ease across over the chase
-                        // ("yaws one way then rotates back out of it").
+                        // is what keeps it invisible: with only the yaw moved
+                        // here and the frame left to ease across over the chase,
+                        // the vehicle turned one way and then back again.
                         //
                         // The twist is about the entity's own up, so
                         // premultiplying it COMMUTES with the transport that
@@ -4610,19 +4581,16 @@ public class GravityCapabilityImpl implements IGravityCapability {
                             RotationUtil.getWorldRotationQuaternion(currGravityDirection));
                     }
                     else {
-                        // A PARKED CAR (or any non-living body nobody rides) ATTACHED TO A SHIP: its frame never snaps
-                        // to the new cardinal. It carries the ship's whole turn, twist included (applyShipAttachCarry),
-                        // and its yaw is the heading IN that frame, which the clients rebuild from the frame in the
-                        // ship's coordinates and that yaw. The re-expression above assumes the frame jumped from the
-                        // old cardinal to the new one; applied here it turned the car on the deck by the crossing's
-                        // twist, 180 or 90 degrees in one tick, every time the deck's down passed between two world
-                        // axes (the owner's video of 2026-10-02: a small ship rolling end over end in the great
-                        // unknown, the parked car flipping round twice a turn; harness owner_car, car_roll_*). The
-                        // heading stays as it is. Only the local velocity changes reference: it moves in the cardinal
-                        // frame (getMovementRotation), which did jump, while the deck under it only turned by this
-                        // tick's share of the ship's spin, so the world velocity is kept exactly (read as it was in
-                        // the old cardinal, a coasting car's motion swung by the crossing and could lift it off the
-                        // deck).
+                        // A parked car (or any non-living body nobody rides) attached to a ship: its frame never snaps to the new
+                        // cardinal. It carries the ship's whole turn, twist included (applyShipAttachCarry), and its yaw is the
+                        // heading in that frame, which the clients rebuild from the frame in the ship's coordinates and that yaw. The
+                        // re-expression above assumes the frame jumped from the old cardinal to the new one; applied here it would
+                        // turn the car on the deck by the crossing's twist, 180 or 90 degrees in one tick, every time the deck's down
+                        // passed between two world axes (a ship rolling end over end in space). The heading stays as it is. Only the
+                        // local velocity changes reference: it moves in the cardinal frame (getMovementRotation), which did jump,
+                        // while the deck under it only turned by this tick's share of the ship's spin, so the world velocity is kept
+                        // exactly (read as it was in the old cardinal, a coasting car's motion would swing by the crossing and could
+                        // lift it off the deck).
                         Vec3 worldVelocity = RotationUtil.vecPlayerToWorld(entity.getDeltaMovement(), from);
                         entity.setDeltaMovement(RotationUtil.vecWorldToPlayer(worldVelocity, currGravityDirection));
                     }
@@ -4780,14 +4748,13 @@ public class GravityCapabilityImpl implements IGravityCapability {
 
         if (simulatedHere()) {
             // The client player computes its own gravity from fields, and so does a vehicle the local player drives
-            // (simulatedHere, since 2026-10-01); only adopt
-            // the server's direction on a PERSISTENT disagreement (true desync).
-            // For the driven vehicle this used to take every packet: at a field's edge the server's direction, a
-            // couple of ticks behind, flipped the client's back for a tick and its own computation flipped it again,
-            // each flip turning the frame and the yaw with it (the flick on leaving a field).
+            // (simulatedHere); only adopt the server's direction on a persistent disagreement (true desync).
+            // For the driven vehicle, taking every packet would let the server's direction, a couple of ticks behind,
+            // flip the client's back for a tick at a field's edge, and its own computation flip it again, each flip
+            // turning the frame and the yaw with it (a flick on leaving a field).
             // The server's field state lags the client by a couple of ticks, so
-            // near 45-degree field regions single packets flip-flop — adopting
-            // each one flipped the canonical frame back and forth (visible
+            // near 45-degree field regions single packets flip-flop: adopting
+            // each one flips the canonical frame back and forth (visible
             // twitching while standing near face boundaries).
             if (serverDirection != this.currGravityDirection) {
                 if (++serverDirectionDisagreeStreak >= 3) {
@@ -5272,12 +5239,11 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * the capsule, and once more on the way back to the default frame.
      * An entity whose box has never been rotated keeps its own: makeBoundingBox
      * is only its dimensions box, and some entities' real box is something
-     * else. A Create contraption's box is its contraption's bounds (83x83 for
-     * the owner's bearing arm), set only in its setPos; the client's first
-     * gravity sync replaced it with the 1x1 dimensions box, and since a
-     * stopped bearing never calls setPos again, Create and Flywheel lit only
-     * that box and the rest of the arm drew black. Hanging entities have
-     * their own box as well.
+     * else. A Create contraption's box is its contraption's bounds (large for
+     * a long bearing arm), set only in its setPos; replacing it with the 1x1
+     * dimensions box would leave Create and Flywheel lighting only that box
+     * and drawing the rest of the arm black, since a stopped bearing never
+     * calls setPos again. Hanging entities have their own box as well.
      */
     private void updateBoundingBox() {
         if (entity == null) {
@@ -5348,9 +5314,8 @@ public class GravityCapabilityImpl implements IGravityCapability {
     /** Visual frame interpolated between the previous and current tick. */
     public Quaternionf getRenderRotation(float partialTick) {
         // must route through the two-arg variant: it carries the drawn-ship
-        // alignment. This overload having its own inline slerp is exactly
-        // why the CAMERA and the capsule debug lagged the (corrected) model
-        // after round 49 — they were the two remaining single-arg callers.
+        // alignment. An inline slerp here would make the camera and the capsule
+        // debug lag the model.
         return getRenderRotation(partialTick, new Quaternionf());
     }
 
@@ -5359,12 +5324,11 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * hot paths: writes into {@code dest} and returns it. Render thread only.
      */
     public Quaternionf getRenderRotation(float partialTick, Quaternionf dest) {
-        // A RIDER IS DRAWN IN ITS VEHICLE'S FRAME, FRAME BY FRAME. It wears that frame tick by tick (the passenger
+        // A rider is drawn in its vehicle's frame, frame by frame. It wears that frame tick by tick (the passenger
         // branch of advanceVisualRotation), but drawing it from its own two tick frames, interpolated in the world,
-        // put the camera on a different arc from the car's: the car is drawn against the ship's DRAWN pose (the
-        // ship-relative reconstruction below), a rider of a car on a fast rotor was not, and the two parted by a
-        // fraction of a tick of spin every frame (the stutter in the owner's report of 2026-10-01). Taking the
-        // vehicle's own render frame makes the rider's camera and model turn with the car exactly.
+        // puts the camera on a different arc from the car's: the car is drawn against the ship's drawn pose (the
+        // ship-relative reconstruction below), and the two would part by a fraction of a tick of spin every frame.
+        // Taking the vehicle's own render frame makes the rider's camera and model turn with the car exactly.
         // Only for a vehicle held to a ship by its own field while the rider is not (a car on plating): a rider seated
         // under a field of its own (Valkyrien Skies' seats, see updateMountedOnShipGravity) keeps its own reconstruction.
         Entity riddenVehicle = entity.getVehicle();
@@ -5504,7 +5468,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
      * it stands. What a client says about its frame counts only while one of these holds.
      */
     private boolean serverSeesGravityInfluence() {
-        if (currGravityDirection != Direction.DOWN || !baseGravityDirection.equals(DOWN)) return true;
+        if (currGravityDirection != Direction.DOWN || turnedAtRest()) return true;
         if (fieldGraceTicks > 0 || lastGroundNormal != null || surfaceChangeCooldown > 0 || recentReleasedTicks > 0) return true;
         if (attachedShipId() != null || entity.isPassenger() || celestial.turning()) return true;
         if (entity instanceof LivingEntity living
@@ -5519,7 +5483,7 @@ public class GravityCapabilityImpl implements IGravityCapability {
             || lastGroundNormal != null
             || surfaceChangeCooldown > 0
             || recentReleasedTicks > 0
-            || !baseGravityDirection.equals(DOWN);
+            || turnedAtRest();
     }
 
     /**

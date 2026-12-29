@@ -1,15 +1,13 @@
-// Standalone replication of the client-player frame math, kept from the
-// 2026-09-22 investigation of the side-face-to-top-face push (see MKWMobility
-// docs/BACKLOG.md, round 21). Not part of the mod build.
+// Standalone replication of the client-player frame math, for studying the push from a side face onto a top
+// face. Not part of the mod build.
 //
 //   JOML=$HOME/.gradle/caches/modules-2/files-2.1/org.joml/joml/1.10.5/*/joml-1.10.5.jar
-//   "/c/Program Files/Java/jdk-17.0.1/bin/javac.exe" -cp "$JOML" tools/GuSim.java -d /tmp/gusim
+//   javac -cp "$JOML" tools/GuSim.java -d /tmp/gusim          (JDK 17)
 //   java -cp "$JOML;/tmp/gusim" GuSim        # current gate (reproduces the push)
 //   java -cp "$JOML;/tmp/gusim" GuSim fix    # capsule-predicate gate (no push)
 //
-// It transcribes GravityCapabilityImpl / RotationUtil / QuaternionUtil /
-// EntityMixin / CapsuleCollider blocks as of that date and will drift from the
-// source; treat it as a worked example of the method, not as a test.
+// It transcribes GravityCapabilityImpl / RotationUtil / QuaternionUtil / EntityMixin / CapsuleCollider blocks
+// and will drift from the source; treat it as a worked example of the method, not as a test.
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import java.util.*;

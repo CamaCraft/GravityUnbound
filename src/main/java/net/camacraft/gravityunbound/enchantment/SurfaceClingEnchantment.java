@@ -64,8 +64,7 @@ import net.minecraft.world.phys.Vec3;
 public class SurfaceClingEnchantment extends Enchantment {
     /**
      * Below gravity plating / cores / normalizers (~1000): an engineered
-     * field overrides the boots; above per-dimension ambient gravity (100)
-     * and potion effects.
+     * field overrides the boots; above potion effects.
      */
     public static final double PRIORITY = 500.0;
 
@@ -100,8 +99,8 @@ public class SurfaceClingEnchantment extends Enchantment {
 
     public static boolean isWearing(LivingEntity living) {
         ItemStack boots = living.getItemBySlot(EquipmentSlot.FEET);
-        // isEnchanted is one tag lookup; getItemEnchantmentLevel parses the whole enchantment list, and this ran for
-        // every living entity every tick (2026-10-17)
+        // isEnchanted is one tag lookup; getItemEnchantmentLevel parses the whole enchantment list, and this runs for
+        // every living entity every tick
         return !boots.isEmpty() && boots.isEnchanted()
             && EnchantmentHelper.getItemEnchantmentLevel(GravityEnchantments.SURFACE_CLING.get(), boots) > 0;
     }

@@ -186,8 +186,8 @@ public class GravityGameTests {
      * A 3x3x3 stone cube around a core, a chicken dropped beside its +X face.
      * The chicken must land on that face and STAND there: frame up = +X,
      * grounded (vanilla onGround, which drives the wing flap), no flapping.
-     * Reproduces the "chickens flap in place as if falling" report on the
-     * user's cube ship, minus the ship.
+     * Covers chickens flapping in place as if falling on a cube ship, minus
+     * the ship.
      */
     @GameTest(template = EMPTY, timeoutTicks = 400)
     public static void chickenStandsOnSideFace(GameTestHelper helper) {
@@ -202,31 +202,32 @@ public class GravityGameTests {
             helper.runAfterDelay(t, () -> logChicken("side", tick, chicken, origin));
         }
 
-        helper.runAfterDelay(250, () -> {
+        // the chicken wanders around the cube, and turns while it steps over an edge:
+        // so it must stand on SOME face, and in most of the last 100 ticks
+        int[] stood = new int[1];
+        for (int t = 151; t <= 250; t++) {
+            helper.runAfterDelay(t, () -> {
+                GravityCapabilityImpl comp = GravityChangerAPI.getGravityComponentOrNull(chicken);
+                if (comp == null || !chicken.onGround() || chicken.flapSpeed > 0.3F) return;
+                Vec3 up = comp.getUpVector();
+                if (Math.max(Math.abs(up.x), Math.max(Math.abs(up.y), Math.abs(up.z))) > 0.95) stood[0]++;
+            });
+        }
+
+        helper.runAfterDelay(251, () -> {
             GravityCapabilityImpl comp = GravityChangerAPI.getGravityComponentOrNull(chicken);
             Vec3 rel = chicken.position().subtract(origin);
             if (comp == null) {
                 helper.fail("chicken has no gravity component");
                 return;
             }
-            // the chicken wanders (it planet-walks around the cube's faces on its
-            // own), so: standing on SOME face of the cube, frame on that face
-            Vec3 up = comp.getUpVector();
-            double dominant = Math.max(Math.abs(up.x), Math.max(Math.abs(up.y), Math.abs(up.z)));
-            if (dominant < 0.9) {
-                helper.fail("chicken frame is not on a cube face: up=" + fmt(up) + " rel=" + fmt(rel));
-                return;
-            }
             if (rel.subtract(9.5, 5.5, 9.5).length() > 4.0) {
                 helper.fail("chicken left the cube: rel=" + fmt(rel));
                 return;
             }
-            if (!chicken.onGround()) {
-                helper.fail("chicken is not onGround on the face (flapping): rel=" + fmt(rel) + " flapSpeed=" + chicken.flapSpeed);
-                return;
-            }
-            if (chicken.flapSpeed > 0.3F) {
-                helper.fail("chicken keeps flapping on the face: flapSpeed=" + chicken.flapSpeed);
+            if (stood[0] < 50) {
+                helper.fail("chicken stood on a face in only " + stood[0] + " of 100 ticks: up=" + fmt(comp.getUpVector())
+                        + " rel=" + fmt(rel) + " onGround=" + chicken.onGround() + " flapSpeed=" + chicken.flapSpeed);
                 return;
             }
             helper.succeed();
@@ -245,6 +246,7 @@ public class GravityGameTests {
         Vec3 spawn = new Vec3(10.3, 7.6, 10.4);
         net.minecraft.world.entity.animal.Chicken chicken = helper.spawn(EntityType.CHICKEN, spawn);
         chicken.setNoAi(false);
+        chicken.goalSelector.removeAllGoals(goal -> true);   // it must not wander off this face
         Vec3 origin = Vec3.atLowerCornerOf(helper.absolutePos(BlockPos.ZERO));
 
         for (int t = 5; t <= 240; t += (t < 40 ? 5 : 20)) {
@@ -279,8 +281,8 @@ public class GravityGameTests {
     /** Stone floor, a 3x3x3 stone cube at (8..10, 4..6, 8..10) with a gravity core at its center. */
     /**
      * PLATING ON A WALL, a boat resting on the plated face, and then the
-     * field is taken away - the release the "boat driven out of the field
-     * ends up inside the wall" report is about. Its position is its feet
+     * field is taken away: a boat driven out of the field must not end up
+     * inside the wall. Its position is its feet
      * point, which lies ON the face, so when the frame unwinds back to plain
      * gravity the upright box straddles the wall's plane; vanilla never
      * pushes an embedded box out. The boat must come out of the transition
@@ -335,7 +337,7 @@ public class GravityGameTests {
                     + (comp == null ? "null" : fmt(comp.getUpVector())));
                 return;
             }
-            // take the field away: this is "drove out the bottom of it"
+            // take the field away, as when the boat is driven out at the bottom
             for (int y = 8; y <= 15; y++) {
                 for (int z = 5; z <= 14; z++) {
                     helper.setBlock(new BlockPos(9, y, z), Blocks.AIR.defaultBlockState());
@@ -394,9 +396,15 @@ public class GravityGameTests {
      */
     @GameTest(template = EMPTY, timeoutTicks = 200)
     public static void vehicleKeepsHeadingAcrossACardinal(GameTestHelper helper) {
+        // the wall it lands on once gravity points south, near enough that the fall doesn't break it
+        for (int x = 4; x <= 15; x++) {
+            for (int y = 0; y <= 14; y++) {
+                helper.setBlock(new BlockPos(x, y, 11), Blocks.STONE.defaultBlockState());
+            }
+        }
         Boat boat = helper.spawn(EntityType.BOAT, new Vec3(9.5, 4.0, 9.5));
         boat.setYRot(180.0F);
-        boat.setDeltaMovement(0.0, 0.0, -0.3);
+        boat.setDeltaMovement(0.0, 0.0, -0.1);
 
         Vec3[] before = new Vec3[2];
         helper.runAfterDelay(20, () -> {
@@ -434,10 +442,8 @@ public class GravityGameTests {
             }
             // No assertion on the velocity: compensateFrameChange carries it
             // through the same two frames in the same call, so the heading
-            // check already covers them - and by the time we look, gravity
-            // has been accelerating the boat along the NEW down for two
-            // seconds, so a comparison here would measure that, not the
-            // transport.
+            // check already covers them - and by the time we look the boat
+            // has fallen along the NEW down and lies on the wall.
             helper.succeed();
         });
     }
@@ -455,6 +461,10 @@ public class GravityGameTests {
         for (int x = 4; x <= 15; x++) {
             for (int z = 4; z <= 15; z++) {
                 helper.setBlock(new BlockPos(x, 2, z), Blocks.STONE.defaultBlockState());
+            }
+            // the wall the boat lands on once gravity points south, near enough that the fall doesn't break it
+            for (int y = 3; y <= 14; y++) {
+                helper.setBlock(new BlockPos(x, y, 12), Blocks.STONE.defaultBlockState());
             }
         }
         Boat boat = helper.spawn(EntityType.BOAT, new Vec3(9.5, 4.0, 9.5));
@@ -524,6 +534,12 @@ public class GravityGameTests {
         for (int x = 4; x <= 15; x++) {
             for (int z = 4; z <= 15; z++) {
                 helper.setBlock(new BlockPos(x, 2, z), Blocks.STONE.defaultBlockState());
+            }
+        }
+        // (a wall to land on)
+        for (int y = 2; y <= 12; y++) {
+            for (int z = 4; z <= 15; z++) {
+                helper.setBlock(new BlockPos(16, y, z), Blocks.STONE.defaultBlockState());
             }
         }
         net.minecraft.world.entity.animal.horse.Horse horse =

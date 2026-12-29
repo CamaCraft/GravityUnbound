@@ -27,26 +27,19 @@ public class GravityCapabilities
 	}
 
 	/**
-	 * THE CAPABILITY SURVIVES A REVIVE.
+	 * The capability survives a revive.
 	 *
-	 * Forge invalidates an entity's capabilities every time it is removed ({@code Entity.remove}
-	 * calls {@code invalidateCaps} whatever the reason), and that includes a player changing
-	 * dimension: {@code ServerPlayer.teleportTo} and {@code changeDimension} take the player out
-	 * of the old level ({@code removePlayerImmediately}) and {@code revive()} it straight after,
-	 * which makes its capabilities valid again. An invalidated LazyOptional never comes back,
-	 * though, and this provider used to hold a single one: after any dimension change (a
-	 * {@code /tp} into another dimension, travelling to VS Genesis's space) the SERVER's copy of a
-	 * player had no gravity capability at all until the player relogged. Everything the server
-	 * knows about that player's gravity went with it: the frame its client reports, a plate's
-	 * hold (so Full Stop threw players off plated ships that sped up, and let a player's weight
-	 * on its own ship's plating push that ship), Surface Cling's mirror. Measured in the real
-	 * pack (Pack Harness, space plating scenarios): the server-side plate listed the player
-	 * among its entities but never held it, because the player had no capability there.
+	 * Forge invalidates an entity's capabilities every time it is removed ({@code Entity.remove} calls
+	 * {@code invalidateCaps} whatever the reason), and that includes a player changing dimension:
+	 * {@code ServerPlayer.teleportTo} and {@code changeDimension} take the player out of the old level
+	 * ({@code removePlayerImmediately}) and {@code revive()} it straight after, which makes its capabilities valid again.
+	 * An invalidated LazyOptional never comes back, though, so a provider holding a single one would leave the server's
+	 * copy of a player with no gravity capability after any dimension change until the player relogged: the frame its
+	 * client reports, a plate's hold and Surface Cling's mirror would all be lost.
 	 *
-	 * A fresh LazyOptional is handed out once the old one has been invalidated. The entity's
-	 * own provider returns nothing while its capabilities are invalid, so this is only reached
-	 * after the revive. The capability object itself (the player's state) is the same one
-	 * throughout.
+	 * A fresh LazyOptional is handed out once the old one has been invalidated. The entity's own provider returns nothing
+	 * while its capabilities are invalid, so this is only reached after the revive. The capability object itself (the
+	 * player's state) is the same one throughout.
 	 */
 	private static final class Provider implements ICapabilitySerializable<CompoundTag>
 	{

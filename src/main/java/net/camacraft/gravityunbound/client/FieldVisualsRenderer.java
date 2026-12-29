@@ -62,7 +62,7 @@ public final class FieldVisualsRenderer {
     /** The 26 fixed radial spoke directions for core flow. */
     private static final Vec3[] SPOKES = buildSpokes();
 
-    /** Diagnostics (read by the pack harness): render passes seen, and the fields drawn in the last one. */
+    /** Diagnostics (for tests): render passes seen, and the fields drawn in the last one. */
     public static volatile int debugPasses, debugPlatesDrawn, debugCoresDrawn;
     /** Diagnostics: a {@link RenderLevelStageEvent.Stage} field name to draw at instead (null: the default). */
     public static volatile String debugStage;

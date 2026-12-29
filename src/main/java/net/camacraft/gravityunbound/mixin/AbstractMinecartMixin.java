@@ -278,8 +278,8 @@ public abstract class AbstractMinecartMixin extends Entity {
             result = StickyRailMinecartLogic.DetectResult.VANILLA;
         }
         else if (gravityunbound$restingOffStickyRails(self, comp)) {
-            // IDLE FAST PATH (2026-10-17): a cart resting on the ground (or a vanilla rail) in the cell where the
-            // last decision found no sticky rail reads the seven block states again every ten ticks, not every tick
+            // Idle fast path: a cart resting on the ground (or a vanilla rail) in the cell where the last decision found no
+            // sticky rail reads the seven block states again every ten ticks, not every tick
             result = StickyRailMinecartLogic.DetectResult.VANILLA;
         }
         else {

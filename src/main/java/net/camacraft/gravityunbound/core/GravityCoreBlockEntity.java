@@ -293,16 +293,15 @@ public class GravityCoreBlockEntity extends BlockEntity
             // direction has a tangential component that drags everything
             // toward the face center — for mobs (which have no surface-
             // alignment machinery) and for players with surface snap off,
-            // that made walking impossible ("constantly pulled to the
-            // center of the face"). Airborne entities keep the continuous
+            // that made walking impossible. Airborne entities keep the continuous
             // radial pull: orbits stay smooth and falls curve around edges
             // onto the next face. Players with snap enabled keep radial
             // everywhere — their alignment machinery already resolves the
             // face normal and drives the planet-walk transitions.
             // MOBS get the sector cardinal while grounded (they cannot manage
             // the radial pull's tangential drag). PLAYERS never do: with snap
-            // ON, alignment resolves the face; with snap OFF the user's spec
-            // is NO snapping of any kind — pure smooth radial — and the
+            // ON, alignment resolves the face; with snap OFF there is no
+            // snapping of any kind — pure smooth radial — and the
             // tilted-ground pins absorb the standing creep instead.
             // BOATS are cardinalized whether or not they are grounded: a boat
             // floats ON a face's water surface, a flat plane of the cube, and
@@ -324,8 +323,8 @@ public class GravityCoreBlockEntity extends BlockEntity
             // Without cardinalization the kart gets the raw RADIAL pull, and
             // effectiveTargetUp then keeps it pinned to the stale surface normal
             // across the whole window where that normal still roughly agrees
-            // with the field -- which is the "gravity switches a beat late when
-            // I cross an edge, so I fall down the new face first" from play.
+            // with the field: gravity switched a beat late at an edge, and the
+            // kart fell down the new face first.
             //
             // getHeldSurfaceNormal comes from ray probes rather than collision,
             // so it works on a side that never runs collide().

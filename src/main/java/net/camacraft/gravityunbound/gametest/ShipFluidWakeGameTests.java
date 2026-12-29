@@ -14,9 +14,9 @@ import java.lang.reflect.Proxy;
 
 /**
  * When a ship-mounted field wakes the world's liquid under it ({@link ShipFluidWake}): every period while the field
- * moves, turns or is changed, for a few periods after it last did, and then only now and then (it woke every period
- * for as long as it existed, which re-ticked every liquid block in its reach: the owner's server profile of
- * 2026-10-04). The ship is a stand-in that answers only its turn, which is all the rule reads of it.
+ * moves, turns or is changed, for a few periods after it last did, and then only now and then (waking every period
+ * for as long as the field exists would re-tick every liquid block in its reach). The ship is a stand-in that answers
+ * only its turn, which is all the rule reads of it.
  */
 @GameTestHolder("gravityunbound")
 @PrefixGameTestTemplate(false)

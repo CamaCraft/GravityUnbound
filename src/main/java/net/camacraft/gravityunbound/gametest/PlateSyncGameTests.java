@@ -16,9 +16,8 @@ import net.minecraftforge.gametest.PrefixGameTestTemplate;
 /**
  * A plate's data reaching a client. Vanilla's chunk packet carries a block entity's data only when its update tag is
  * not empty (ClientboundLevelChunkPacketData.BlockEntityInfo sends null otherwise, and the client never loads its copy):
- * a plate set without its item had nothing to save until its first server tick, and a client that got its chunk in
- * that window kept an inert copy for good, so the ship's whole field was missing on that client (harness
- * car_roll_space, about one run in six; car_board_roll).
+ * a plate set without its item has nothing to save until its first server tick, and a client that got its chunk in
+ * that window would keep an inert copy for good, the ship's whole field missing on that client.
  */
 @GameTestHolder("gravityunbound")
 @PrefixGameTestTemplate(false)

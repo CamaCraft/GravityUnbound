@@ -6,15 +6,14 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.config.ModConfigEvent;
 
 /**
- * Config values the per-entity and per-fluid-tick code reads, cached (2026-10-17, the owner's spark profile of
- * 10-15: a Forge {@code ConfigValue.get()} walks the config's path under a lock, and
- * {@code gravityStrengthMultiplier}, {@code gravityAffectsFluids} and {@code dimensionGravity} were read once per
- * entity per tick and several times per fluid spread; 0.2 s of a 120 s server thread each). Refreshed when the
- * config loads or reloads and once at the start of every level tick, so a changed file is seen within a tick.
+ * Config values the per-entity and per-fluid-tick code reads, cached: a Forge {@code ConfigValue.get()} walks the
+ * config's path under a lock, and {@code gravityStrengthMultiplier}, {@code gravityAffectsFluids} and
+ * {@code dimensionGravity} would be read once per entity per tick and several times per fluid spread. Refreshed when
+ * the config loads or reloads and once at the start of every level tick, so a changed file is seen within a tick.
  *
  * <p>{@link #idleFastPaths()} is the switch for the fast paths that skip work for an entity whose gravity is plain
  * vanilla and whose frame is settled ({@code Performance.idleEntityFastPaths} in gravity-apivs.toml;
- * {@code -Dgravityunbound.idleFastPaths=false} forces them off live for an A/B, read once per level tick).
+ * {@code -Dgravityunbound.idleFastPaths=false} forces them off live to compare, read once per level tick).
  */
 public final class PerfSwitches {
     private static volatile boolean idleFastPaths = true;

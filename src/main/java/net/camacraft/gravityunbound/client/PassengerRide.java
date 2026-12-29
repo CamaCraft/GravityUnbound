@@ -19,8 +19,7 @@ import java.util.List;
  * drawn exactly on the deck between two ticks. It leaves the car's passengers alone: a passenger is never dragged
  * (it has a vehicle), so its camera and model interpolate along the straight chord between the two places the car
  * seated it at, while the car and the deck are drawn along the ship's arc. On a fast or spinning ship the driver's
- * camera wobbled against its own car by a tick of ship motion (the owner's video of 2026-09-30, a car on plating in
- * the Great Unknown). This gives every passenger of a carried vehicle the same ride as the vehicle: the position it
+ * camera would wobble against its own car by a tick of ship motion. This gives every passenger of a carried vehicle the same ride as the vehicle: the position it
  * would have had without the vehicle's carry is moved with the ship from the previous tick pose to the drawn pose,
  * exactly VS's own arithmetic, and the interpolation base is set so the frame lands there. Restored after the frame.
  */

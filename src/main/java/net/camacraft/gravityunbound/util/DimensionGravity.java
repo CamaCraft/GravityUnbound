@@ -24,10 +24,9 @@ import net.minecraft.world.phys.Vec3;
  * which win over the world's VS Genesis body ({@link #bodyEntry}: a world that
  * is a body, a Camafy runtime planet or moon, has that body's surface gravity,
  * down; config {@code celestialSurfaceGravity}).
- * Applied inside the gravity capability as a LOW-priority direction effect
- * (priority 100), so every plating/core/normalizer field overrides it, and
- * entities leaving all fields settle onto the dimension's gravity instead of
- * plain world-down.
+ * The gravity capability takes it where no field holds an entity, in the place
+ * of plain world-down. It is no field itself: nobody clings to a surface by
+ * it, and what flies without gravity (bees, parrots) keeps flying.
  */
 public final class DimensionGravity {
 
@@ -76,8 +75,8 @@ public final class DimensionGravity {
         if (runtime != null) {
             return runtime;
         }
-        // the config's entries, parsed when the config loads or reloads (PerfSwitches.refresh -> reload): this used to
-        // read the config value here, once per entity per tick (a locked path walk in Forge's config), 2026-10-17
+        // the config's entries, parsed when the config loads or reloads (PerfSwitches.refresh -> reload), so the config
+        // value isn't read once per entity per tick (a locked path walk in Forge's config)
         Map<ResourceLocation, Entry> entries = configEntries;
         return entries.isEmpty() ? null : entries.get(dim);
     }

@@ -90,16 +90,12 @@ public abstract class CameraMixin {
         // position — nonzero means VS's render-ride is moving this entity
         // between ticks (see the vs-drag heartbeat)
         comp.dbgCamVsTickDist = (float) new Vec3(entityX, entityY, entityZ).distanceTo(comp.dbgTickPos);
-        // AN UPRIGHT FRAME NEEDS NO MARCH. The eye is walked back out of blocks
-        // below because a TURNING frame sweeps the eye height sideways, into
-        // the floor or a wall. A frame that isn't turning (a rider held by a
-        // plate on a level deck: isRenderDefault is false only for the plate's
-        // hold) puts the eye exactly where vanilla does, and vanilla's eye is
-        // never checked against blocks in first person. Checking it anyway
-        // cost the owner the camera stutter of 2026-09-30: inside a room on a
-        // ship doing 300 m/s the eye read as "inside a block" on frames the
-        // ship's poses disagreed, and the camera was marched down to the
-        // waist and back up, frame by frame.
+        // An upright frame needs no march. The eye is walked back out of blocks below because a turning frame
+        // sweeps the eye height sideways, into the floor or a wall. A frame that isn't turning (a rider held by
+        // a plate on a level deck: isRenderDefault is false only for the plate's hold) puts the eye exactly where
+        // vanilla does, and vanilla's eye is never checked against blocks in first person. Checking it anyway
+        // makes the camera stutter: inside a room on a fast ship the eye reads as "inside a block" on frames where
+        // the ship's poses disagree, and the camera is marched down to the waist and back up, frame by frame.
         if (Math.abs(gravityRotation.w()) >= UPRIGHT_W) {
             original.call(this, x, y, z);
             return;
@@ -112,44 +108,28 @@ public abstract class CameraMixin {
                 new Quaternionf(gravityRotation).conjugate()
         );
 
-        // KEEP THE EYE OUT OF THE BLOCKS.
+        // Keep the eye out of the blocks.
         //
-        // Vanilla only pushes a camera out of geometry in THIRD person -- the
-        // move/getMaxZoom pair sits inside `if (detached)`, and getMaxZoom's rays
-        // all start at the eye, so it can only shorten a distance, never displace
-        // one. First person has no such mechanism because vanilla's first-person
-        // eye is inside the player by construction.
+        // Vanilla only pushes a camera out of geometry in third person: the move/getMaxZoom pair sits inside
+        // `if (detached)`, and getMaxZoom's rays all start at the eye, so it can only shorten a distance, never
+        // displace one. First person has no such mechanism because vanilla's first-person eye is inside the player
+        // by construction.
         //
-        // Here it is not. The offset above is the eye height ROTATED by the
-        // frame, so mid-flip it sweeps a full eye height of HORIZONTAL travel --
-        // into the floor the player was standing on, or any nearby wall.
+        // Here it is not. The offset above is the eye height rotated by the frame, so mid-flip it sweeps a full
+        // eye height of horizontal travel, into the floor the player was standing on or any nearby wall.
         //
-        // MARCHED BACK, not clipped. A first attempt ray-traced from a point on
-        // the body axis out to the eye and shortened the result. It did nothing,
-        // because when the body itself is against the floor that start point is
-        // inside a block, and Level.clip from inside a shape reports a hit at
-        // zero distance -- so the "free" distance was zero and the eye was left
-        // exactly where it started. Testing the eye position itself and walking
-        // it back towards the body until it is clear does not care whether
-        // anything else is embedded, which is the property that was missing.
-        // THE TERMINAL IS THE ENTITY ORIGIN, AND IT IS PROBED LIKE EVERY OTHER
-        // SAMPLE.
+        // Marched back, not clipped. Ray-tracing from a point on the body axis out to the eye and shortening the
+        // result does not work: when the body itself is against the floor that start point is inside a block, and
+        // Level.clip from inside a shape reports a hit at zero distance, leaving the eye where it started. Testing
+        // the eye position itself and walking it back towards the body until it is clear does not care whether
+        // anything else is embedded.
         //
-        // The march used to end at origin + bodyHalf ALONG THE ROTATED UP, and
-        // it never tested that point. Mid-flip the rotated up points downwards,
-        // so for a 1.8-tall rider the terminal is about 0.9 blocks BELOW the
-        // feet -- through the floor the vehicle is parked on. The loop then ran
-        // out of steps, landed exactly on that buried point and committed to
-        // it, which is the bug it was written to prevent. Reported from play as
-        // the camera ending up inside the ground for a few frames with nothing
-        // visible at all.
-        //
-        // The origin is the bottom-centre of the body in EVERY frame -- it is
-        // where the capsule collider anchors, and it does not swing when the
-        // frame turns, which is the whole property the old terminal lacked.
-        // While seated it sits above the surface, so in the reported case it is
-        // clear and the camera ends up AT the rider: pushed out and closer to
-        // the player, which is what was asked for.
+        // The march ends at the entity origin, which is probed like every other sample. Do not end it at
+        // origin + bodyHalf along the rotated up: mid-flip the rotated up points downwards, so for a 1.8-tall rider
+        // that point is about 0.9 blocks below the feet, through the floor, and the camera would end up inside the
+        // ground. The origin is the bottom-center of the body in every frame: it is where the capsule collider
+        // anchors, and it does not swing when the frame turns. While seated it sits above the surface, so the
+        // camera ends up at the rider, closer to the player.
         Vec3 anchor = new Vec3(entityX, entityY, entityZ);
         Vec3 eye = new Vec3(entityX + eyeOffset.x(), entityY + eyeOffset.y(),
                 entityZ + eyeOffset.z());
@@ -277,7 +257,7 @@ public abstract class CameraMixin {
     }
 
     /**
-     * THE THIRD-PERSON VIEW RAYS, CLIPPED AGAINST SHIPS WHERE THEY ARE DRAWN. Vanilla shortens the
+     * The third-person view rays, clipped against ships where they are drawn. Vanilla shortens the
      * third-person zoom with eight rays from the eye back past the camera, clipped through
      * {@code level.clip}. Valkyrien Skies replaces that clip with one that also tries every ship
      * whose box the rays cross - and finds those ships by their TICK pose while it clips them at
@@ -285,7 +265,7 @@ public abstract class CameraMixin {
      * of motion away from the tick pose, so a camera standing inside a room on that ship falls
      * outside the ship's tick box on some frames and inside it on others: those frames clip the
      * rays against the room's wall and the others don't, and the zoom snapped between 2.5 and 4
-     * blocks frame by frame (the owner's stutter, watched from behind). Here the rays are clipped
+     * blocks frame by frame. Here the rays are clipped
      * against the world alone (VS's own vanilla clip) and then against every ship near the rays,
      * found with room to spare and clipped in its shipyard at its DRAWN pose, with the hit
      * carried back out through the same pose; the nearest hit wins.

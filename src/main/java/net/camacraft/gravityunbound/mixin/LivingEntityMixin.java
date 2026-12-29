@@ -133,8 +133,7 @@ public abstract class LivingEntityMixin extends Entity {
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/level/Level;getBlockState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/block/state/BlockState;"
-        ),
-        index = 0
+        )
     )
     private BlockPos modify_playBlockFallSound_getBlockState_0(BlockPos blockPos) {
         if (GravityChangerAPI.isGravityDefault(this)) {
@@ -259,12 +258,11 @@ public abstract class LivingEntityMixin extends Entity {
 
     /**
      * Whether the frame the body turn and the walk animation read a move in ({@link GravityChangerAPI#getMovementRotation}:
-     * a player's visual frame, anything else's physics frame) is vanilla's. They asked whether the PHYSICS frame was,
-     * and a player's physics gravity is one of the six axis directions: on plating on a tumbling ship it was plain "down" on
-     * some ticks while the frame the player walks in was tilted, and on those ticks vanilla got the move in world
-     * axes - which turn with the ship under a player walking straight across it. The body swung toward that, up to 40
-     * degrees a tick, left and right of the head (the owner's walk on a spinning 1/16 ship). The body-turn threshold
-     * below already asked about the visual frame.
+     * a player's visual frame, anything else's physics frame) is vanilla's. Asking whether the physics frame is would be
+     * wrong: a player's physics gravity is one of the six axis directions, so on plating on a tumbling ship it is plain
+     * "down" on some ticks while the frame the player walks in is tilted, and on those ticks vanilla would get the move
+     * in world axes, which turn with the ship under a player walking straight across it, swinging the body left and
+     * right of the head. The body-turn threshold below asks about the visual frame too.
      */
     private static boolean gravityunbound$movementFrameDefault(LivingEntity entity) {
         return entity instanceof net.minecraft.world.entity.player.Player

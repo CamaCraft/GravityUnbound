@@ -37,7 +37,7 @@ import net.minecraft.world.phys.Vec3;
  * first, this skip never ran, and a capsule player on a tilted ship was
  * collided as a world-aligned box - resting 0.1 block above the plating (the
  * capsule never touched it, so never grounded and never anchored) and sliding
- * uphill along the deck at 0.9 m/s ("sliding off plating on rotated ships").
+ * uphill along the deck at 0.9 m/s.
  */
 @Mixin(value = EntityShipCollisionUtils.class, remap = false, priority = 500)
 public abstract class VSEntityShipCollisionMixin {
@@ -86,10 +86,9 @@ public abstract class VSEntityShipCollisionMixin {
      * has zeroed the horizontal component.
      *
      * <p>So from world ground onto a ship, NEITHER collision system ever
-     * attempts a step -- for a vehicle or for a player on foot. Reported against
-     * MKWMobility with the cleanest possible test: one block placed in the world
-     * and one identical block made into a ship. The world block is stepped; the
-     * ship block is collided with.
+     * attempts a step -- for a vehicle or for a player on foot. Of two identical
+     * blocks, one placed in the world and one made into a ship, the world block is
+     * stepped and the ship block is collided with.
      *
      * <h2>The repair</h2>
      *

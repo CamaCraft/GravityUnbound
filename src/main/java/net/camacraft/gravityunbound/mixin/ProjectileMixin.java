@@ -20,10 +20,9 @@ public abstract class ProjectileMixin {
 
     /**
      * Diagnostic: a projectile hitting its OWN thrower, or a block, within
-     * its first ticks - "the egg hits me the moment I throw it" inside a
-     * ship's field. Logs where it spawned, its velocity, the thrower's
-     * position, eye and frame, so the next report says which it was: a
-     * spawn inside the hull (block hit at tick 1) or a real self-hit.
+     * its first ticks, inside a ship's field. Logs where it spawned, its
+     * velocity, the thrower's position, eye and frame, which tells a spawn
+     * inside the hull (block hit at tick 1) from a real self-hit.
      */
     @org.spongepowered.asm.mixin.injection.Inject(method = "onHitEntity", at = @At("HEAD"))
     private void gravityunbound$debugEarlyHit(net.minecraft.world.phys.EntityHitResult result,

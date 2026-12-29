@@ -41,8 +41,8 @@ import net.minecraftforge.registries.ForgeRegistries;
  * still its precise-position teleports must still go out (teleport delay
  * reset every update).
  *
- * <p>{@code mobstandsonstillhappyghastunderrotatedgravity}: the audit's
- * "fall through the happy ghast" case. A still happy ghast is solid
+ * <p>{@code mobstandsonstillhappyghastunderrotatedgravity}: nobody may fall
+ * through a happy ghast. A still happy ghast is solid
  * ({@code canBeCollidedWith}); a pig under gravity EAST falls onto its west
  * face and must stay there.
  */

@@ -118,6 +118,8 @@ minecraft {
         }
 
         gameTestServer {
+            // a folder of its own: the world in it is deleted before every run
+            workingDirectory project.file('run/gametest')
             property 'forge.enabledGameTestNamespaces', mod_id
         }
 
@@ -268,6 +270,47 @@ publishing {
             url "file://${project.projectDir}/mcmodsrepo"
         }
     }
+}
+
+/*
+ * Every gametest run starts in a new world. A kept one still holds the ships of a run that was stopped, and Valkyrien
+ * Skies freezes whatever touches a ship whose chunks aren't loaded.
+ */
+tasks.register('cleanGameTestWorld', Delete) {
+    group = 'verification'
+    description = 'Deletes the saved gametest world so each run starts clean.'
+    delete file('run/gametest/world')
+    doLast { file('run/gametest').mkdirs() }
+}
+
+/**
+ * The gametest world is flat, always the same and empty. In ordinary terrain with a new seed every run, gravel fell into
+ * the test rooms and what fell out of one landed in water or a cave, so a test passed or failed by chance.
+ */
+tasks.register('gameTestServerProperties') {
+    group = 'verification'
+    description = 'Forces the gametest world to be flat, fixed-seed and empty.'
+
+    doLast {
+        def target = file('run/gametest/server.properties')
+        target.parentFile.mkdirs()
+        def props = new Properties()
+        if (target.exists()) {
+            target.withInputStream { props.load(it) }
+        }
+        props.setProperty('level-type', 'minecraft:flat')
+        props.setProperty('level-seed', '0')
+        props.setProperty('generate-structures', 'false')
+        props.setProperty('spawn-monsters', 'false')
+        props.setProperty('spawn-animals', 'false')
+        props.setProperty('spawn-npcs', 'false')
+        target.withOutputStream { props.store(it, 'Written by gameTestServerProperties, see build.gradle') }
+    }
+}
+
+tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+    dependsOn 'cleanGameTestWorld'
+    dependsOn 'gameTestServerProperties'
 }
 
 tasks.withType(JavaCompile).configureEach {

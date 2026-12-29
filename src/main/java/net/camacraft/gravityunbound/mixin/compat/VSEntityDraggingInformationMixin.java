@@ -11,10 +11,9 @@ import org.valkyrienskies.mod.common.util.EntityDraggingInformation;
  *
  * <h2>The defect</h2>
  *
- * <p>Reported in multiplayer: a friend walked into a ship-mounted core's
- * field and, on everyone else's screen, stopped dead at the edge of it. Their
- * head and gravity frame kept turning; their position never changed again
- * until they left the field.
+ * <p>A player who walks into a ship-mounted core's field stops dead at the
+ * edge of it on everyone else's screen. Their head and gravity frame keep
+ * turning; their position doesn't change again until they leave the field.
  *
  * <p>Verified against the Valkyrien Skies 2.4.11 bytecode. While the SERVER
  * considers an entity dragged by a ship, VS's ServerEntity mixin

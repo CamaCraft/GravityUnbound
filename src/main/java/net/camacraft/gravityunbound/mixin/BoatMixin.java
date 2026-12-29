@@ -355,10 +355,9 @@ public abstract class BoatMixin extends Entity {
      * when its own chase settles, which is later — and on a client, where the
      * boat's cardinal arrives by sync while the rider computes its own, later
      * again. Vanilla read that gap as the rider having spun most of the way
-     * round, clamped it, and left the view permanently off the bow: "I'll
-     * randomly be looking to the left or right and no longer straight forward
-     * centered with the boat", the side depending on which way the numbers
-     * happened to jump. A transient skew became a permanent turn.
+     * round, clamped it, and left the view permanently off the bow, to the
+     * left or the right depending on which way the numbers happened to jump.
+     * A transient skew became a permanent turn.
      *
      * Same clamp, same limit — but the boat's heading is first expressed in
      * the RIDER's frame, so the difference being clamped is the real angle

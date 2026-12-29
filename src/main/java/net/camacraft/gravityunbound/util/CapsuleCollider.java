@@ -8,6 +8,8 @@ import org.joml.Vector3d;
 import org.valkyrienskies.core.api.ships.Ship;
 
 import net.camacraft.camafy.compat.vs.impl.VsTyped;
+import net.camacraft.gravityunbound.api.GravityChangerAPI;
+import net.camacraft.gravityunbound.capabilities.GravityCapabilityImpl;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -65,19 +67,14 @@ public final class CapsuleCollider {
     /**
      * An obstacle box; when ship != null, the box is in shipyard coordinates.
      * exposedMask has bit i set when face i of the block (order: -x,+x,-y,+y,
-     * -z,+z, matching {@link #supportFaceNormal}) borders air/no-collision —
+     * -z,+z, matching {@link #supportFaceNormal}) borders air/no-collision;
      * only exposed faces may act as support faces.
-     */
-    /**
-     * {@code worldToShipScale}: how many SHIPYARD units one WORLD unit spans
-     * for this obstacle's ship (1.0 for world obstacles and unscaled ships).
-     * Scaled ships (VS Genesis / Pehkui-scaled ships) carry scale in their
-     * transforms: positions transform correctly through the full matrices,
-     * but the capsule's world-unit RADIUS must be multiplied by this factor
-     * before comparing against shipyard-space distances — without it, the
-     * capsule effectively shrank by the ship's scale on scaled-down ships
-     * and players phased straight through them. Depths measured in shipyard
-     * units divide by it on the way back to world units.
+     *
+     * <p>worldToShipScale is how many shipyard units one world unit spans for
+     * this obstacle's ship (1.0 for world obstacles and unscaled ships). The
+     * ship's matrices already scale positions. The capsule's radius is in world
+     * units and is multiplied by this factor before it is compared with a
+     * shipyard distance; a depth in shipyard units is divided by it.
      */
     private record Obstacle(AABB box, @Nullable Ship ship, int exposedMask, double worldToShipScale) {}
 
@@ -149,7 +146,7 @@ public final class CapsuleCollider {
         // Guards (both essential):
         // - never during upward motion: a jump made while brushing a wall used
         //   to trigger the lift+settle cycle every tick, yo-yoing the player
-        //   against the wall ("stuck to the wall, jittering");
+        //   against the wall, where they stuck and jittered;
         // - never below: the caller additionally disables it while the frame's
         //   up disagrees with the surface being stood on (see EntityMixin) —
         //   with gravity pressing the player against a tilted ship wall
@@ -268,6 +265,19 @@ public final class CapsuleCollider {
             }
         }
         return true;
+    }
+
+    /**
+     * Whether this body collides as a capsule that keeps it out of blocks by itself. One whose middle is in a full block is
+     * stuck there (a block was placed over it): the game's own way out has to push it.
+     */
+    public static boolean keepsOut(Entity entity) {
+        GravityCapabilityImpl comp = GravityChangerAPI.getGravityComponentOrNull(entity);
+        if (comp == null || !comp.useCapsuleCollision()) {
+            return false;
+        }
+        BlockPos middle = BlockPos.containing(entity.position().add(comp.getUpVector().scale(entity.getBbHeight() / 2.0)));
+        return !entity.level().getBlockState(middle).isCollisionShapeFullBlock(entity.level(), middle);
     }
 
     /**
@@ -403,9 +413,9 @@ public final class CapsuleCollider {
                     double distSq = dx * dx + dy * dy + dz * dz;
 
                     if (distSq >= rl * rl || distSq < 1.0E-12) {
-                        if (distSq < 1.0E-12 && box.contains(c)) {
-                            // sphere center inside the box: push out along the
-                            // nearest face
+                        if (distSq < 1.0E-12) {
+                            // sphere center inside the box, or exactly on a face of it (an item turned sideways about the point
+                            // it lay on): push out along the nearest face
                             Vec3 normalLocal = nearestFaceNormal(c, box);
                             double depth = radius + nearestFaceDistance(c, box) / scale;
                             if (depth > worstDepth) {
@@ -618,7 +628,7 @@ public final class CapsuleCollider {
                 // cells per axis. The old answer clamped the box to 16 cells
                 // around its center, which left the head and feet spheres
                 // — 29 shipyard units apart — colliding with nothing at
-                // all: the "collision is all weird, I get stuck" on every
+                // all: a player got stuck on every
                 // face of a scaled ship's plated cube except the deck (the
                 // deck's identity frame runs VS's own collision instead).
                 // Gather the cells around each sphere instead.

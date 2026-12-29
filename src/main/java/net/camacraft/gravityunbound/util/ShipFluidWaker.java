@@ -33,22 +33,18 @@ import net.minecraftforge.fml.common.Mod;
  * it is woken (the cross-grid lookup, {@code GravityFieldLookup.fluidDownAt},
  * then bends what was woken).
  *
- * <p>This used to wake EVERY liquid block in the box the field covered and the
- * box it covered at its last wake-up, joined into one box, every period while
- * the ship moved. Two of the owner's reports (2026-10-12) came from that:
+ * <p>Waking every liquid block in one box joining what the field covers and
+ * what it covered at its last wake-up is too slow:
  * <ul>
- * <li><b>"after I tried pasting in that schematic, the world froze a few moments
- * later"</b> (a VMod paste of a gravity-core ship and its slime ships): the
- * server's watchdog caught two ticks of 40 s and 80 s inside
- * {@code GravityCoreBlockEntity.wakeWorldFluidsUnderShip}. A pasted ship moves
- * from where it was made to where it is put, so its last box and its new one
- * were far apart, and the box joining them was walked chunk column by chunk
- * column. The two boxes are now woken apart, and a box no field could cover is
- * never walked at all.</li>
- * <li><b>The lag profile</b> with a moving core ship over the sea (radius 32,
- * 12 TPS, 1.1-1.25 s ticks): 100k+ fluid ticks per wake-up, nearly all of them
- * on sea water that could not move, each asking the field lookup about every
- * neighbour. Now only liquid that can move is woken (a block that is not a full
+ * <li>A pasted ship (a VMod paste) moves from where it was made to where it is
+ * put, so its last box and its new one are far apart, and the box joining them
+ * would be walked chunk column by chunk column for tens of seconds. The two
+ * boxes are woken apart, and a box no field could cover is never walked at
+ * all.</li>
+ * <li>A moving core ship over the sea would cause 100k+ fluid ticks per
+ * wake-up, nearly all on water that could not move, each asking the field
+ * lookup about every neighbour. Only liquid that can move is woken (a block
+ * that is not a full
  * source, or that has a neighbour that is not a full source of the same liquid:
  * the surface and the shore; a source surrounded by the same liquid stays as it
  * is under any gravity, and a neighbour that does change schedules it in the

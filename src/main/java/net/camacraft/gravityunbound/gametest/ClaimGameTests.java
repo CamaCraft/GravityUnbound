@@ -99,10 +99,10 @@ public class ClaimGameTests {
         });
     }
     /**
-     * The owner's report of 2026-10-02: a car on plating on a moving ship was let go by its ship on every hop. MKW
-     * claims six aspects of a free-roam kart as its driver and excuses a launch arc from Full Stop's impacts with the
-     * seventh under a second owner: together every aspect, but nobody holds the kart. A boat in a sideways field
-     * claimed that way stays the field's (not held); claimed by one owner outright (the physgun's beam) it is held.
+     * A car on plating on a moving ship must not be let go by its ship on a hop. MKW claims six aspects of a free-roam
+     * kart as its driver and excuses a launch arc from Full Stop's impacts with the seventh under a second claim, so
+     * together every aspect is claimed but nobody holds the kart. A boat in a sideways field claimed that way stays the
+     * field's (not held); claimed outright by one mod (the physgun's beam) it is held.
      */
     @GameTest(template = EMPTY, timeoutTicks = 200, batch = EntityObstacleGameTests.BATCH)
     public static void claimsThatOnlyAddUpToEveryAspectAreNotAHold(GameTestHelper helper) {

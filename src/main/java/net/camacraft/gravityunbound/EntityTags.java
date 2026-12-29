@@ -21,7 +21,7 @@ public class EntityTags {
         if (entity instanceof Player player && player.isSpectator()) {
             return false;
         }
-        // per type (2026-10-17): the tag test ran for every entity every tick; forgotten when tags reload
+        // cached per type: the tag test would run for every entity every tick; forgotten when tags reload
         EntityType<?> type = entity.getType();
         Boolean immune = IMMUNE.get(type);
         if (immune == null) {

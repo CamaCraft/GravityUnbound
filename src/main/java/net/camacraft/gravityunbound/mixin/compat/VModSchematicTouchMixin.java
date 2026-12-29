@@ -20,10 +20,8 @@ import net.minecraft.world.level.Level;
  * "touching" it, transitively: each ship's world box asked for the ships it
  * intersects ({@code traverseGetAllTouchingShips}). A gravity field pulls the
  * ships it holds into contact with its own ship and with each other, so aiming
- * at one slime-block ship held round a core copied the core and every ship
- * round it: "it ended up making the entire schematic of the gravity core and
- * all the slime blocks even though I only tried to copy the single ship"
- * (2026-10-12). A contact where either ship is held by a field
+ * at one slime-block ship held round a core would copy the core and every ship
+ * round it. A contact where either ship is held by a field
  * ({@link GravityCoreForceInducer#heldByField}) is the field's doing, so it
  * does not join them here; VMod's own connections (its constraints, walked
  * separately) still do. Config {@code vmodSchematicsSkipFieldContacts}.

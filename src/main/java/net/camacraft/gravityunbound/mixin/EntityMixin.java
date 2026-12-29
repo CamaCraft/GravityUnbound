@@ -192,15 +192,15 @@ public abstract class EntityMixin implements net.camacraft.gravityunbound.capabi
         // engages. Uses the EFFECTIVE target (the adopted surface normal while
         // one is held, the raw field otherwise): during an edge transition the
         // raw blended field is diagonal and kept promoting contacts back onto
-        // the OLD face, pinning the player on the corner while the frame
-        // rotated — the "stuck at every cube edge for a second or two" bug.
+        // the OLD face, pinning the player on the corner for a second or two
+        // while the frame rotated.
         Vec3 gravityUp = comp.getEffectiveUpVector();
 
         // STATIC PIN: standing idle on a sloped surface (a tilted ship deck,
         // a blocky planet face), the tangential component of gravity
         // regenerates every tick before any post-hoc friction can see it — a
-        // sphere resting on a tilted plane slowly creeps downhill forever
-        // ("sliding off ships at any angle"). A vanilla box doesn't slide
+        // sphere resting on a tilted plane slowly creeps downhill forever,
+        // off a ship at any angle. A vanilla box doesn't slide
         // because the collision itself blocks the motion; give the capsule
         // the same behavior by removing the small tangential part of the
         // movement while grounded with no input. Real pushes (knockback,
@@ -296,8 +296,8 @@ public abstract class EntityMixin implements net.camacraft.gravityunbound.capabi
         // step assist only while the frame's up agrees with the surface being
         // stood on: mid-transition (gravity pressing the player against a
         // surface the frame hasn't aligned to yet) the step lift points
-        // diagonally away from the surface and fires every tick — the
-        // "launched off the tilted plated wall" escalator
+        // diagonally away from the surface and fires every tick, which
+        // launched the player off a tilted plated wall.
         // Judged on the FRAME's floor contact (the contact most aligned with
         // the frame's up), not on the field-classified ground: the collider
         // also counts a contact as ground when it faces the FIELD's up, and a
@@ -445,8 +445,8 @@ public abstract class EntityMixin implements net.camacraft.gravityunbound.capabi
      * A RAYCAST from the destination feet, straight down the frame — the
      * earlier capsule-fit test kept "finding support" on the cliff's SIDE
      * face through the fat bottom sphere (supported up to ~radius past the
-     * edge, by which point the grounded flag had already dropped and the
-     * guard disengaged: "I still fall right off while crouching").
+     * edge, by which point the grounded flag had already dropped, the guard
+     * let go, and a crouching player fell off all the same).
      */
     @org.spongepowered.asm.mixin.Unique
     private boolean gravityunbound$edgeUnsupported(
@@ -1126,12 +1126,11 @@ public abstract class EntityMixin implements net.camacraft.gravityunbound.capabi
                 Vec3 entityOffset = entity.getBoundingBox().getCenter().subtract(this.getBoundingBox().getCenter());
 
                 {
-                    // each side's push goes into ITS velocity, which Entity.move reads in that body's own convention
+                    // each side's push goes into its own velocity, which Entity.move reads in that body's own convention
                     // (modify_move_Vec3d_0_0): a settled non-player's in the entity convention, everyone else's in the
-                    // visual frame. Taking both through the player convention, as before, mirrored x for a non-player
-                    // under UP gravity (the two conventions differ exactly there): a pushable Camafy NPC standing with
-                    // a player on the plated deck of an upside-down Valkyrien Skies ship was shoved TOWARD the player
-                    // along x, and kept being shoved (the owner, 2026-10-26).
+                    // visual frame. Taking both through the player convention would mirror x for a non-player under UP
+                    // gravity (the two conventions differ exactly there): a pushable NPC standing with a player on the
+                    // plated deck of an upside-down ship would be shoved toward the player along x, and keep being shoved.
                     Vec3 playerEntityOffset = gravityunbound$worldToLocalOf((Entity) (Object) this, selfComp, entityOffset);
                     double dx = playerEntityOffset.x;
                     double dz = playerEntityOffset.z;
@@ -1198,6 +1197,41 @@ public abstract class EntityMixin implements net.camacraft.gravityunbound.capabi
             }
         }
         return RotationUtil.vecWorldToPlayer(world, comp.getVisualRotation());
+    }
+
+    /**
+     * The way out for an item or an orb with a block round its middle, as the game does it (to the nearest open side, never
+     * the way it falls) but by the body's own up and down. The game's goes by the world's, from beside a turned body's middle,
+     * and writes the push into a velocity that is read in the body's directions: with gravity upward, up went down.
+     */
+    @Inject(method = "Lnet/minecraft/world/entity/Entity;moveTowardsClosestSpace(DDD)V", at = @At("HEAD"), cancellable = true)
+    private void inject_moveTowardsClosestSpace(double x, double y, double z, CallbackInfo ci) {
+        Entity self = (Entity) (Object) this;
+        GravityCapabilityImpl comp = gravityunbound$comp();
+        if (comp == null || !comp.useCapsuleCollision()) {
+            return;
+        }
+        ci.cancel();
+
+        Vec3 middle = self.position().add(comp.getUpVector().scale(self.getBbHeight() / 2.0));
+        BlockPos in = BlockPos.containing(middle);
+        Direction down = comp.getCurrGravityDirection();
+        Direction out = down.getOpposite();
+        double nearest = Double.MAX_VALUE;
+        for (Direction side : Direction.values()) {
+            BlockPos next = in.relative(side);
+            if (side == down || this.level.getBlockState(next).isCollisionShapeFullBlock(this.level, next)) {
+                continue;
+            }
+            double within = middle.get(side.getAxis()) - in.get(side.getAxis());
+            double way = side.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1.0 - within : within;
+            if (way < nearest) {
+                nearest = way;
+                out = side;
+            }
+        }
+        double push = out.getAxisDirection().getStep() * (self.level().getRandom().nextFloat() * 0.2F + 0.1F);
+        GravityChangerAPI.setWorldVelocity(self, GravityChangerAPI.getWorldVelocity(self).scale(0.75).with(out.getAxis(), push));
     }
 
     @Inject(
@@ -1401,13 +1435,10 @@ public abstract class EntityMixin implements net.camacraft.gravityunbound.capabi
         // whole method at HEAD, so VS's relay never runs -- and the scan above
         // only ever reads world-space blocks. The result is that no block on any
         // ship can act on an entity while the capsule owns collision: pressure
-        // plates, portals, and the dash and glide panels this is reported
-        // against all go dead.
-        //
-        // It is intermittent in exactly the way reported -- "it works a few
-        // moments after I leave the gravity field" -- because useCapsuleCollision
-        // follows the field, so the panels come back only once the frame has
-        // settled and the capsule hands collision back.
+        // plates, portals, and dash and glide panels all go dead. They come back
+        // a few moments after the entity has left the gravity field, because
+        // useCapsuleCollision follows the field: once the frame has settled, the
+        // capsule hands collision back.
         //
         // So do VS's job here: the same per-block entityInside loop, in each
         // nearby ship's own space, with the capsule tested against the ship's

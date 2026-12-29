@@ -53,13 +53,13 @@ public abstract class ServerGamePacketListenerImplMixin {
     private int knownMovePacketCount;
 
     /**
-     * A VEHICLE ITS DRIVER PLACED IN THE SHIP'S FRAME NEEDS NO VANILLA MOVE. The driver's client
+     * A vehicle its driver placed in the ship's frame needs no vanilla move. The driver's client
      * reports the car, boat or minecart it drives on a ship in the ship's own frame
      * ({@code network.ShipVehicleMotionPacket}), and that placement is exact by the server's own
      * ship pose. The vanilla vehicle move packet that follows it carries the client's WORLD
-     * position, a tick of ship motion behind, so the server's re-simulation rejected it ("moved
-     * wrongly") and sent the client a correction that snapped the vehicle about (the owner's car
-     * flung off plating, 2026-09-30). While the ship-frame placement is fresh, the vanilla move
+     * position, a tick of ship motion behind, so the server's re-simulation would reject it ("moved
+     * wrongly") and send the client a correction that snaps the vehicle about, even flinging it off
+     * plating. While the ship-frame placement is fresh, the vanilla move
      * is skipped: its position is stale and its checks are meaningless for a body the ship
      * carries. The floating-vehicle kick is stood down for it, as the deck is its floor. Only on
      * the server thread: off it, vanilla's own re-queue must still run.
@@ -238,8 +238,7 @@ public abstract class ServerGamePacketListenerImplMixin {
         at = @At(
             value = "INVOKE",
             target = "Lnet/minecraft/world/entity/Entity;move(Lnet/minecraft/world/entity/MoverType;Lnet/minecraft/world/phys/Vec3;)V"
-        ),
-        index = 1
+        )
     )
     private Vec3 modify_onVehicleMove_move_0(Vec3 vec3d) {
         // The server replays the client's vehicle move through the VEHICLE's

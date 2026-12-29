@@ -5,22 +5,16 @@ import org.joml.Quaterniondc;
 import org.valkyrienskies.core.api.ships.Ship;
 
 /**
- * When a ship-mounted field wakes the WORLD fluid it covers (see
+ * When a ship-mounted field wakes the world fluid it covers (see
  * {@code GravityCoreBlockEntity.wakeWorldFluidsUnderShip} and the plating's).
  *
- * Still water has no scheduled ticks of its own, so a field that moves over
- * it has to wake it; that wake used to run every period for as long as the
- * field existed. A field that has stopped changing has nothing new to tell
- * the water after the first few wakes (woken fluid that still has somewhere
- * to go keeps ticking by itself), yet every wake re-ticked every fluid block
- * in the field's box: a third of the server's tick beside a pool in the
- * owner's profile of 2026-10-04. So: while the field's box, the ship's turn
- * or the field's settings change, every period as before; once they have
- * held still for {@value #SETTLE_WAKES} periods, one period in
- * {@value #REST_EVERY} (a safety net, not a mechanism).
+ * Still water has no scheduled ticks of its own, so a field that moves over it has to wake it. A field that has
+ * stopped changing has nothing new to tell the water after the first few wakes (woken fluid that still has somewhere
+ * to go keeps ticking by itself), yet every wake re-ticks every fluid block in the field's box. So: while the field's
+ * box, the ship's turn or the field's settings change, every period; once they have held still for
+ * {@value #SETTLE_WAKES} periods, one period in {@value #REST_EVERY} (a safety net, not a mechanism).
  *
- * {@code -Dgravityunbound.shipFluidWakeAlways=true} wakes every period as
- * before (A/B runs).
+ * {@code -Dgravityunbound.shipFluidWakeAlways=true} wakes every period (to compare).
  */
 public final class ShipFluidWake {
 

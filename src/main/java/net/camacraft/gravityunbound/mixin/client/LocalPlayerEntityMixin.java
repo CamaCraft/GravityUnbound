@@ -81,7 +81,6 @@ public abstract class LocalPlayerEntityMixin extends AbstractClientPlayer {
         // transported frame still carries the side face's holonomy twist, so
         // that push came out along world Z whichever face was left: north from
         // the west and east faces, south from the north and south faces.
-        // Reported from play as exactly that table.
         //
         // Gating on the collider's own predicate makes the cancel cover the whole
         // capsule window and nothing more: a bit-canonical identity frame keeps

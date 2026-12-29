@@ -134,7 +134,7 @@ class World:
     def get_new_liquid(self, p):
         if self.solid(p): return None
         i = 0
-        j = 0  # source neighbors (round 57: conversion re-enabled in fields)
+        j = 0  # source neighbors (conversion is enabled in fields)
         for d in self.planar_dirs(p):
             st = self.f(add(p,d))
             if st is not None:
@@ -147,7 +147,7 @@ class World:
                 nst = self.f(add(p, d))
                 if nst is not None and nst[2]: j += 1
         i = max(i, self.side_entry_amount(p))
-        # ROUND 57: vanilla infinite-water conversion, frame-aware inputs
+        # vanilla infinite-water conversion, frame-aware inputs
         # (perpendicular-plane source count, frame-below solid-or-source)
         if j >= 2:
             below = add(p, self.down(p))
@@ -234,7 +234,7 @@ class World:
                 not state[1] and self.down(below) != self.down(p)
                 and (self.f(below) is None
                      or self.solid(add(below, self.down(below))))):
-            # ROUND 57/58: the cross-frame side-spread exception fires when
+            # The cross-frame side-spread exception fires when
             # the below cell holds NO same-type fluid (the solid lip of a
             # convex corner) — OR when its water rests DIRECTLY ON SOLID in
             # its own frame (a surface film on a face: the corner wrap's
@@ -297,8 +297,8 @@ def scenario(name, world, sources, checks, rounds=400):
         good, detail = fn(world)
         ok = ok and good
         msgs.append(("PASS " if good else "FAIL ") + label + (f" [{detail}]" if detail else ""))
-    # drainage: remove ALL sources (placed AND converted — round 57 allows
-    # in-field conversion, and converted sources are real sources), then
+    # drainage: remove ALL sources (placed AND converted: in-field
+    # conversion is allowed, and converted sources are real sources), then
     # everything must drain: no source-free water sustains itself
     for s in [p for p, st in world.fluid.items() if st[2]]:
         world.set_fluid(s, None)
@@ -391,9 +391,8 @@ def main():
                  and (wd.f((x,y,z)) is None) == (wd.f((x,y,-z)) is None)
                  for x in range(-2,3) for y in range(-2,3) for z in range(-2,3)), ""))])
 
-    # --- diagonal source near a bare core: the round-57 regression — the
-    # stream crossing sectors must COMBINE with the other frame's water,
-    # not sheet outward over it ("huge mess") ---
+    # --- diagonal source near a bare core: the stream crossing sectors must
+    # COMBINE with the other frame's water, not sheet outward over it ---
     w = World(CORE1, core_down((0,0,0), 8), field_fn=core_field)
     all_ok &= scenario("diagonal source, bounded", w, [(3,3,0)],
         [("bounded (no sheet)", lambda wd: (len(wd.fluid) <= 80, f"{len(wd.fluid)} cells"))])

@@ -1,5 +1,6 @@
 package net.camacraft.gravityunbound.util;
 
+import net.camacraft.camafy.compat.vs.ShipEntities;
 import net.camacraft.camafy.compat.vs.ShipRef;
 import net.camacraft.camafy.compat.vs.Ships;
 import net.camacraft.camafy.physics.PhysicsOwnership;
@@ -96,6 +97,13 @@ public final class ClientMoveSanity {
         String why = null;
         try {
             List<ShipRef> ships = Ships.available() ? Ships.intersecting(level, new AABB(from, to).inflate(4.0)) : List.of();
+            // the ship that carries the player counts wherever it is by now: over a slow connection both places can lie
+            // blocks behind a fast one
+            ShipRef under = Ships.available() ? ShipEntities.standingOn(player, 25) : null;
+            if (under != null && !ships.contains(under)) {
+                ships = new java.util.ArrayList<>(ships);
+                ships.add(under);
+            }
             int wait = Mth.clamp((player.latency + 49) / 50, 0, 20) + 3;
             double[] tolerance = new double[ships.size()];
             double carried = 0.0;
@@ -105,8 +113,10 @@ public final class ClientMoveSanity {
                 carried = Math.max(carried, tolerance[i]);
                 if (!(tolerance[i] <= MAX_SHIP_TOLERANCE)) fastShip = true;
             }
-            if (SPEED && tooFar(player, from, to, packets, carried)) {
-                why = "further than one packet goes";
+            double farthest = SPEED ? farthest(player, packets, carried) : Double.POSITIVE_INFINITY;
+            if (from.distanceTo(to) > farthest) {
+                why = String.format(java.util.Locale.ROOT, "further than one packet goes (%.1f blocks of %.1f, %s)",
+                    from.distanceTo(to), farthest, under == null ? "aboard no ship" : "aboard ship " + under.id());
             } else if (ON) {
                 if (inWorldBlocks(level, player, from, to, fastShip, carried)) {
                     why = "through blocks";
@@ -135,14 +145,14 @@ public final class ClientMoveSanity {
 
     // ---- how far ---------------------------------------------------------------------------------------------
 
-    private static boolean tooFar(ServerPlayer player, Vec3 from, Vec3 to, int packets, double carried) {
-        if (player.isPassenger() || player.isFallFlying() || player.isChangingDimension() || player.isSleeping()) return false;
-        if (PhysicsOwnership.claims(player) != 0) return false;
+    /** How far {@code packets} move packets may take the player (blocks); infinite for one that isn't judged. */
+    private static double farthest(ServerPlayer player, int packets, double carried) {
+        if (player.isPassenger() || player.isFallFlying() || player.isChangingDimension() || player.isSleeping()) return Double.POSITIVE_INFINITY;
+        if (PhysicsOwnership.claims(player) != 0) return Double.POSITIVE_INFINITY;
         long moved = PhysicsOwnership.lastDiscontinuity(player);
-        if (moved != Long.MIN_VALUE && player.level().getGameTime() - moved < 40) return false;
+        if (moved != Long.MIN_VALUE && player.level().getGameTime() - moved < 40) return Double.POSITIVE_INFINITY;
         double known = player.getDeltaMovement().length();
-        double allowed = Math.max(1, Math.min(packets, 5)) * (PER_PACKET + 4.0 * known) + 2.0 * carried;
-        return from.distanceTo(to) > allowed;
+        return Math.max(1, Math.min(packets, 5)) * (PER_PACKET + 4.0 * known) + 2.0 * carried;
     }
 
     /** Blocks a tick the ship's material moves at {@code at}: by its velocity, or by what its pose really did. */
@@ -160,22 +170,14 @@ public final class ClientMoveSanity {
     /** How many ticks a ship's fastest one counts for, before what the player's connection takes. */
     private static final int SHIP_MEMORY = 12;
 
-    /** A ship's fastest tick lately where a player was, and when that was. */
-    private record Peak(double perTick, long at) {
-    }
-
-    private static final java.util.Map<ServerPlayer, java.util.Map<Long, Peak>> PEAKS = new java.util.WeakHashMap<>();
+    private static final java.util.Map<ServerPlayer, java.util.Map<Long, MostLately>> MOVES = new java.util.WeakHashMap<>();
 
     /** The most the ship moved in one tick near this player over the last {@code memory} ticks, {@code now} included. */
     private static double lately(ServerPlayer player, ShipRef ship, double now, int memory) {
         long time = player.level().getGameTime();
-        java.util.Map<Long, Peak> ships = PEAKS.computeIfAbsent(player, p -> new java.util.HashMap<>());
-        if (ships.size() > 16) ships.values().removeIf(p -> time - p.at() > memory || time < p.at());
-        Peak peak = ships.get(ship.id());
-        if (peak == null || now >= peak.perTick() || time - peak.at() > memory || time < peak.at()) {
-            ships.put(ship.id(), peak = new Peak(now, time));
-        }
-        return peak.perTick();
+        java.util.Map<Long, MostLately> ships = MOVES.computeIfAbsent(player, p -> new java.util.HashMap<>());
+        if (ships.size() > 16) ships.values().removeIf(m -> m.idleSince(time - MostLately.LONGEST));
+        return ships.computeIfAbsent(ship.id(), id -> new MostLately()).with(time, now, memory);
     }
 
     // ---- the world's blocks ----------------------------------------------------------------------------------

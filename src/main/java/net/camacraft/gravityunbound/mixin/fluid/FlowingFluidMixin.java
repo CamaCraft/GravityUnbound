@@ -214,16 +214,14 @@ public abstract class FlowingFluidMixin {
      *       pour/cross-feed relations carry the level across). Without
      *       this, the spreading ring around a stream treated another
      *       sector's water surface as solid ground and sheeted outward
-     *       across the whole boundary — the "huge mess of water";</li>
+     *       across the whole boundary;</li>
      *   <li>a SOLID-BACKED surface film (same-type water resting directly
      *       on solid in its own frame), or no fluid at all (the bare solid
      *       lip): side-spread — the corner wrap's continuation: the rim
      *       cell of one face must keep spreading to carry flow onto the
-     *       next. Round 57 deferred over ALL cross-frame water, which
-     *       killed the wrap (fluidsim: cube coverage and the 26-cell
-     *       bare-core shell regressed; the solid-backing distinction — the
-     *       same criterion the side-entry feed uses to stay on the
-     *       surface — restores both while keeping the sheet fix).</li>
+     *       next. Deferring over all cross-frame water would kill the
+     *       wrap; the solid-backing distinction is the same criterion
+     *       the side-entry feed uses to stay on the surface.</li>
      * </ul>
      */
     @WrapOperation(
@@ -402,7 +400,7 @@ public abstract class FlowingFluidMixin {
         FluidState fluidState, Level level, BlockPos pos, Operation<Boolean> original
     ) {
         // a plate is a field source: with none registered in the level there is no plate cell to protect, and the
-        // block read here ran for every source-conversion check of every spreading water block (2026-10-17)
+        // block read here would run for every source-conversion check of every spreading water block
         return (!GravityFieldLookup.hasSources(level)
                 || !(level.getBlockState(pos).getBlock()
                     instanceof net.camacraft.gravityunbound.plating.GravityPlatingBlock))
@@ -643,8 +641,8 @@ public abstract class FlowingFluidMixin {
             // FULL, so the visual current points away from the pour and down
             // the face; any other cross-frame water reads empty. Without
             // this, a side-face cell compared raw heights against the rim
-            // water above it and the current pointed UP the face ("water
-            // appears to flow upward before switching to the next face").
+            // water above it and the current pointed UP the face: water seemed
+            // to flow upward before it switched to the next face.
             float neighborHeight;
             Direction neighborDown = gravityunbound$down(getter, cursor);
             if (neighborDown != down && !neighbor.isEmpty()) {

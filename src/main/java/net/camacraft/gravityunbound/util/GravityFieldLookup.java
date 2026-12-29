@@ -457,21 +457,16 @@ public final class GravityFieldLookup {
         if (switches.scanAllShips) {
             result = shipFieldAmongAllShips(level, index, cx, cy, cz, reach, kind);
         } else {
-            // ONLY THE SHIPS THAT CARRY A FIELD ARE ASKED.
+            // Only the ships that carry a field are asked.
             //
-            // This used to ask Valkyrien Skies for every loaded ship whose box
-            // intersects the probe and run computeBestFieldAt in each one. Only
-            // a ship with a source in its own grid can answer (a ship's grid is
-            // thousands of blocks from every other ship's), and VS's query is a
-            // walk over every loaded ship, so with a few hundred one-block ships
-            // near a ship-mounted core every uncached fluid cell paid for all of
-            // them: a quarter of the server's tick in the owner's profile of
-            // 2026-10-04 ("extreme tps lag with gravity core on vs ship").
+            // Asking Valkyrien Skies for every loaded ship whose box intersects the probe and running computeBestFieldAt
+            // in each one is too slow: only a ship with a source in its own grid can answer (a ship's grid is thousands
+            // of blocks from every other ship's), and VS's query is a walk over every loaded ship, so with a few hundred
+            // one-block ships near a ship-mounted core every uncached fluid cell would pay for all of them.
             //
-            // Same answer: a ship counts exactly when VS's query would have
-            // returned it (the same box test), and the field ships are kept
-            // in the order VS's query walks the loaded ships in, so where two
-            // of them reach one cell the same one answers as before.
+            // Same answer as that query: a ship counts exactly when VS's query would have returned it (the same box
+            // test), and the field ships are kept in the order VS's query walks the loaded ships in, so where two of them
+            // reach one cell the same one answers.
             org.joml.primitives.AABBd probe = new org.joml.primitives.AABBd(
                 cx - reach, cy - reach, cz - reach, cx + reach, cy + reach, cz + reach);
             java.util.List<org.valkyrienskies.core.api.ships.LoadedShip> fieldShips = fieldShips(level, index);
@@ -501,9 +496,8 @@ public final class GravityFieldLookup {
     }
 
     // Two test switches, read once per tick with the query memo (system properties, so a test can flip them live):
-    // -Dgravityunbound.shipFieldsScanAllShips=true is the lookup as it was before 2026-10-04 (every intersecting
-    // ship asked), for A/B runs; -Dgravityunbound.verifyShipFields=true also works every uncached answer out the
-    // old way and compares.
+    // -Dgravityunbound.shipFieldsScanAllShips=true asks every intersecting ship, for comparison;
+    // -Dgravityunbound.verifyShipFields=true also works every uncached answer out that way and compares.
     private static final java.util.concurrent.atomic.AtomicLong SHIP_FIELD_CHECKS = new java.util.concurrent.atomic.AtomicLong();
     private static final java.util.concurrent.atomic.AtomicLong SHIP_FIELD_MISMATCHES = new java.util.concurrent.atomic.AtomicLong();
 
@@ -670,14 +664,11 @@ public final class GravityFieldLookup {
      * thread, under a ship carrying a field. False answers a fluid query
      * outright, with one set lookup.
      *
-     * <p>The owner's lag profile (2026-10-12, main pack, 12 TPS): a moving
-     * core ship over the sea woke every liquid block in its field every eight
-     * ticks, and each woken block asked this lookup about every neighbour.
-     * {@code fluidDownAt} alone was 38.8% of the server thread, most of it the
-     * fixed cost of a query that finds nothing: the level's index from a
-     * synchronized weak map, the tick memo, the game time and the ship walk,
-     * paid per call. They are now paid once a tick per thread; a column no
-     * field reaches answers DOWN after one long-set lookup. Same answers:
+     * <p>Fluid ticks ask this very often, and most of the cost of a query that
+     * finds nothing is fixed: the level's index from a synchronized weak map,
+     * the tick memo, the game time and the ship walk. They are paid once a
+     * tick per thread; a column no field reaches answers DOWN after one
+     * long-set lookup. Same answers:
      * the columns are a superset of what {@link #computeBestFieldAt}'s range
      * test and {@link #shipFieldAt}'s box test can accept.
      */

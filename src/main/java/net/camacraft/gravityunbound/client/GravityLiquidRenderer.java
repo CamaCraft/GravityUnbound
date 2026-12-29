@@ -93,7 +93,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  *       different axis, so along the querier's axis it spans the cell (one
  *       connected body): the floating shell around a bare core knits into
  *       one blob, while a thin film on a wrapped cube ramps DOWN to its
- *       low level (vanilla's pour-over droop, not the round-30 bulge).
+ *       low level (vanilla's pour-over droop, not a bulge).
  *       Only the axis-equal OPPOSITE frame (the mutual pit) shapes as
  *       EMPTY — a closed vanilla cliff edge.</li>
  * </ul>
@@ -465,8 +465,8 @@ public final class GravityLiquidRenderer {
      * ({@link #rendersFullColumn}) fills its entire cell, so it genuinely
      * covers the shared face whatever its frame, and passes through. Deep
      * inside a flooded region every cell is a full column, so internal
-     * sector boundaries stop rendering entirely (the "water planet
-     * shattered into air pockets" fix). Same-frame (and empty) fluid passes
+     * sector boundaries stop rendering entirely; without this a water planet
+     * looked shattered into air pockets. Same-frame (and empty) fluid passes
      * through untouched, keeping all-same-frame output identical to the
      * unisolated port. Used per ring cell by
      * {@link #shouldRenderBackwardUpFace} and for the six face neighbors in
@@ -617,7 +617,7 @@ public final class GravityLiquidRenderer {
      *       ramp up to meet it. A thin rim-fed edge sheet (the wrapped
      *       cube's sector-boundary cells, whose down also happens to point
      *       at the neighboring face's rim) is NOT — counting those full
-     *       was the round-30 bulge.</li>
+     *       makes the water bulge at the rim.</li>
      * </ul>
      */
     private static boolean poursToward(
@@ -726,8 +726,8 @@ public final class GravityLiquidRenderer {
                 // renders as one connected blob instead of vest-and-claw
                 // gaps sloping to nothing at every sector boundary, while
                 // a thin film on a wrapped cube ramps DOWN to its low
-                // level — vanilla's pour-over droop, not the round-30
-                // full-height bulge. Only the axis-equal opposite frame
+                // level — vanilla's pour-over droop, not a full-height
+                // bulge. Only the axis-equal opposite frame
                 // (the mutual pit, whose water hugs the far side) still
                 // shapes as passable air.
                 if (GravityFieldLookup.fluidDownAt(level, pos).getAxis() != down.getAxis()) {

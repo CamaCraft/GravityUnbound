@@ -48,8 +48,8 @@ public abstract class ServerEntityMixin {
     /**
      * The tracked entity's gravity capability, looked up once: a ServerEntity lives as long as its entity is tracked
      * in one level, and the capability object is the entity's for its whole life (the provider hands out the same one
-     * after a revive). Looked up on every call, twice per tracked entity per tick, it was 1% of the owner's main-pack
-     * server thread with 1,479 entities (a Forge capability lookup walks every mod's providers).
+     * after a revive). Looked up on every call, twice per tracked entity per tick, it shows in the server thread's time
+     * with many entities (a Forge capability lookup walks every mod's providers).
      */
     @Unique
     private GravityCapabilityImpl gravityunbound$comp;

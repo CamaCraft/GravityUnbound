@@ -148,14 +148,13 @@ public abstract class EntityRenderDispatcherMixin {
     }
     
     /**
-     * NO F3+B HITBOX ON A GUI PORTRAIT. Vanilla draws the entity's world box after its renderer in
-     * the same pose, in the inventory's paper doll too. The doll is drawn upright and at its normal
-     * size whatever the entity's real size and frame (Camafy's portrait restore, Pehkui's own doll
-     * scaling), while the box is the entity's world box: at 1/16 in VS Genesis's space it came out
-     * sixteen times the doll and covered the inventory, and flashed between that and the right size
-     * as the entity's box was refreshed (the owner's report of 2026-09-30). There is no box that is
-     * right for a doll drawn at a size the entity isn't, so none is drawn there; entities in the
-     * world keep theirs, and Gravity Unbound's own capsule outline still shows on the doll.
+     * No F3+B hitbox on a GUI portrait. Vanilla draws the entity's world box after its renderer in the same pose, in
+     * the inventory's paper doll too. The doll is drawn upright and at its normal size whatever the entity's real size
+     * and frame (Camafy's portrait restore, Pehkui's own doll scaling), while the box is the entity's world box: at
+     * 1/16 in VS Genesis's space it would come out sixteen times the doll and cover the inventory, flashing between
+     * that and the right size as the entity's box is refreshed. There is no box that is right for a doll drawn at a
+     * size the entity isn't, so none is drawn there; entities in the world keep theirs, and Gravity Unbound's own
+     * capsule outline still shows on the doll.
      */
     @WrapOperation(
         method = "Lnet/minecraft/client/renderer/entity/EntityRenderDispatcher;render(Lnet/minecraft/world/entity/Entity;DDDFFLcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/MultiBufferSource;I)V",
@@ -175,8 +174,7 @@ public abstract class EntityRenderDispatcherMixin {
     /**
      * The vanilla circle shadow is a contact shadow at the feet, not a sun's (it is there at night and under a
      * torch), so a body this mod holds to a wall or a ceiling keeps it at its feet, on the face it stands on, the
-     * normal size and shape (the owner, 2026-10-27; until then it was treated as a stand-in for sunlight that must
-     * not rotate with gravity, an ellipse on the ground under the model). Camafy's {@link BlobShadow} draws that for
+     * normal size and shape. Camafy's {@link BlobShadow} draws that for
      * a held body (Camafy's gravity bridge says the pull), along its own down on the ship it stands on or on the
      * world's own blocks, from this mod's blob here. For a turned body a field doesn't hold (a frame still turning)
      * the blob is the elliptical, model-centred one on the ground below, the long axis along the model's

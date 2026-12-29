@@ -55,7 +55,8 @@ import net.minecraftforge.fml.ModList;
  * boats, hooks and mobs — and (2) veto both travel tick events so vanilla
  * travel runs and the field's own attribute pull acts along the gravity
  * frame, on both sides. Outside fields Ad Astra's planets and its Gravity
- * Normalizer behave exactly as before. The mod's per-dimension gravity
+ * Normalizer behave exactly as before, but for one thing: an entity without
+ * gravity isn't lifted on a planet with a weak pull. The mod's per-dimension gravity
  * override is a DIRECTION setting and is not involved.
  */
 public final class AdAstraCompat {
@@ -80,12 +81,14 @@ public final class AdAstraCompat {
             return;
         }
         try {
-            // fielded entities read as Earth gravity to every Ad Astra hook
+            // fielded entities read as Earth gravity to every Ad Astra hook, and so does what is weightless of its own
+            // accord (a bee or a parrot in the air, a summoned sword): the correction would lift it into the sky
             registerListener(EVENTS + "EntityGravityEvent", "getGravity",
-                args -> gravityOverridden((Entity) args[0]) ? Float.valueOf(1.0f) : args[1]);
+                args -> gravityOverridden((Entity) args[0]) || (Float) args[1] > ZERO_GRAVITY && ((Entity) args[0]).isNoGravity()
+                    ? Float.valueOf(1.0f) : args[1]);
             // ...and their travel is vanilla's (the field's attribute pull)
             registerListener(EVENTS + "GravityTickEvent", "tick",
-                args -> !gravityOverridden((Entity) args[1]));
+                args -> !gravityOverridden((Entity) args[1]) && !((Entity) args[1]).isNoGravity());
             registerListener(EVENTS + "ZeroGravityTickEvent", "tick",
                 args -> !gravityOverridden((Entity) args[1]));
 

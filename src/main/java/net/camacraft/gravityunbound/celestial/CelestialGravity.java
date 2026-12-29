@@ -19,27 +19,27 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * VS Genesis's bodies pull what is in its space (the owner, 2026-10-23: "everything should feel it by default"; Genesis
- * itself flags every entity there no-gravity and zeroes Valkyrien Skies' ship gravity, so before this nothing in the
- * Great Unknown fell toward anything). Camafy reads the bodies ({@link Celestials}: where each is, how big, its gravity,
- * its kind) and keeps the per-body settings that {@code /planet gravity} changes ({@code gravityScale}, the reach).
+ * VS Genesis's bodies pull what is in its space (Genesis itself flags every entity there no-gravity and zeroes
+ * Valkyrien Skies' ship gravity, so without this nothing in the Great Unknown would fall toward anything). Camafy reads
+ * the bodies ({@link Celestials}: where each is, how big, its gravity, its kind) and keeps the per-body settings that
+ * {@code /planet gravity} changes ({@code gravityScale}, the reach).
  *
- * <p><b>The law.</b> A body pulls toward its centre with its surface gravity (Genesis's value, in Earth gravities, times
+ * <p><b>The law.</b> A body pulls toward its center with its surface gravity (Genesis's value, in Earth gravities, times
  * Camafy's {@code gravityScale}) falling off as (radius / distance)², from its surface out to its reach (planets and
- * moons 16 radii, stars 3, black holes 8, unless Camafy's settings say otherwise), and faded smoothly to nothing over the
- * last quarter of the reach so nothing feels the edge. Inside the cube (closer than a radius) it pulls at its surface
- * gravity; Genesis lands a ship on a planet as soon as it touches the cube. Several bodies add up as vectors.</p>
+ * moons 16 radii, stars 3, black holes 8, unless Camafy's settings say otherwise), and faded smoothly to nothing over
+ * the last quarter of the reach so nothing feels the edge. Inside the cube (closer than a radius) it pulls at its
+ * surface gravity; Genesis lands a ship on a planet as soon as it touches the cube. Several bodies add up as vectors.</p>
  *
  * <p><b>The 1/16 scale.</b> Genesis runs its space at 1/16 ({@link Celestials#spaceScale}): Earth's cube is 96 blocks
- * there for a planet that is 1,536 across, and players, mobs and ships are drawn and moved at 1/16 of their size (Pehkui's
- * base scale, VS's ship scale). Lengths are a sixteenth and Genesis keeps time as it is, so an acceleration that looks
- * like one g to a sixteenth-size traveller is a sixteenth of one: the pull is the body's gravity times 1/16 (Earth's
- * surface pulls a player at 0.005 blocks per tick², a ship at 0.625 m/s²). A fall toward a body then takes the time it
- * takes at full size from the same height in its own radii, and a ship that could lift itself off the planet has sixteen
- * times the thrust it needs to leave it. It also matches how Genesis scales velocity into space (a sixteenth).</p>
+ * there for a planet that is 1,536 across, and players, mobs and ships are drawn and moved at 1/16 of their size
+ * (Pehkui's base scale, VS's ship scale). Lengths are a sixteenth and Genesis keeps time as it is, so an acceleration
+ * that looks like one g to a sixteenth-size traveller is a sixteenth of one: the pull is the body's gravity times 1/16
+ * (Earth's surface pulls a player at 0.005 blocks per tick², a ship at 0.625 m/s²). A fall toward a body then takes the
+ * time it takes at full size from the same height in its own radii, and a ship that could lift itself off the planet has
+ * sixteen times the thrust it needs to leave it. It also matches how Genesis scales velocity into space (a
+ * sixteenth).</p>
  *
- * <p><b>The frame turns</b> (the owner, 2026-10-24: "with the gravity from planets, it doesn't seem to rotate the
- * player like gravity fields do from gravity unbound"). Where the pull is strong enough to matter, at least
+ * <p><b>The frame turns</b>, as under Gravity Unbound's own fields. Where the pull is strong enough to matter, at least
  * {@link #TURN_ON} of Earth's gravity at the traveller's own scale ({@code pull / spaceScale}), the summed pull is a
  * field to the gravity capability like a core's: an effect at {@link #PRIORITY} pointing down the summed pull, turned
  * to at a core's rate ({@link #TURN}: 300 ms, world momentum kept), with its strength; the capability then turns the
@@ -49,28 +49,28 @@ import net.minecraft.world.phys.Vec3;
  * and turning a camera toward a body hundreds of blocks off would only disorient (Earth's reach is 16 radii; a tenth of
  * a g is within 3.2 of them, so a ship Genesis drops at 2.4 radii is inside). It stops below {@link #TURN_OFF}, so
  * nothing flickers about the edge. Every field, plating, normalizer and Surface Cling outranks {@link #PRIORITY} (all
- * 500 and above) and holds the entity where it reaches; the dimension's own gravity (100) doesn't. Below the threshold
+ * 500 and above) and holds the entity where it reaches; the dimension's own gravity is no field. Below the threshold
  * only the force is applied and the frame stays (Camafy's gravity bridge still reports the pull, so Full Stop's felt g
  * reads a free fall as weightless). Riders and what a ship carries (Valkyrien Skies drags it) aren't turned: a seat or
  * a deck carries them, and a deck's riders keep only the force.</p>
  *
  * <p><b>Who.</b> Every entity without a gravity of its own in Genesis's space (flagged no-gravity by Genesis, or in a
- * world Ad Astra makes weightless, as the "Genesis x Ad Astra" add-on does: {@link #weightlessHere}), on the side that moves it (the server for mobs
- * and things, the client for its own player, and the client's prediction of non-living things, as the zero-g field
- * pull does): not passengers (their vehicle or ship carries them), creative fliers, spectators, swimmers, entities a
- * gravity field holds (the field replaces gravity where it reaches, as it does on a planet) or entities another mod
- * scripts (physics claims). Ships through {@link CelestialShips}.</p>
+ * world Ad Astra makes weightless, as the "Genesis x Ad Astra" add-on does: {@link #weightlessHere}), on the side that
+ * moves it (the server for mobs and things, the client for its own player, and the client's prediction of non-living
+ * things, as the zero-g field pull does): not passengers (their vehicle or ship carries them), creative fliers,
+ * spectators, swimmers, entities a gravity field holds (the field replaces gravity where it reaches, as it does on a
+ * planet) or entities another mod scripts (physics claims). Ships through {@link CelestialShips}.</p>
  *
- * <p><b>Leaving a planet.</b> The owner: "if a ship is flown into space and transitions from overworld to great
- * unknown, the gravity doesn't immediately pull them back down to earth before they can fly out". Genesis drops a ship
- * a planet's size plus 20 blocks from its centre (2.4 radii for Earth), with a sixteenth of its speed: 60 m/s up becomes
- * 3.75 m/s, under escape speed there (5 m/s for Earth), so the planet would start turning it round at once. The planet
- * it left ({@link Celestials#departure}, recorded by Camafy at Genesis's teleporter; a player's client hears of its own
- * from the server) doesn't pull it for {@code celestialDepartureGraceSeconds} (20 s: at 1 m/s² of spare thrust a ship
- * goes 200 blocks in that time) or until it is {@code celestialDepartureClearFactor} times as far from the centre as it
- * arrived (2: 4.8 radii for Earth, where the pull is a twenty-third of the surface's), whichever comes first, and the
- * pull then comes back over {@code celestialDepartureRampSeconds} (5 s). Other bodies pull from the first tick. A ship
- * that coasts without thrust still falls back after that, as it should; one that keeps flying gets away.</p>
+ * <p><b>Leaving a planet.</b> A ship flown into space must not be pulled straight back before it can get away. Genesis
+ * drops a ship a planet's size plus 20 blocks from its center (2.4 radii for Earth), with a sixteenth of its speed:
+ * 60 m/s up becomes 3.75 m/s, under escape speed there (5 m/s for Earth), so the planet would start turning it round
+ * at once. The planet it left ({@link Celestials#departure}, recorded by Camafy at Genesis's teleporter; a player's
+ * client hears of its own from the server) doesn't pull it for {@code celestialDepartureGraceSeconds} (20 s: at
+ * 1 m/s² of spare thrust a ship goes 200 blocks in that time) or until it is {@code celestialDepartureClearFactor}
+ * times as far from the center as it arrived (2: 4.8 radii for Earth, where the pull is a twenty-third of the
+ * surface's), whichever comes first, and the pull then comes back over {@code celestialDepartureRampSeconds} (5 s).
+ * Other bodies pull from the first tick. A ship that coasts without thrust still falls back after that, as it should;
+ * one that keeps flying gets away.</p>
  */
 public final class CelestialGravity {
     private static final double BASE = GravityCapabilityImpl.BASE_GRAVITY_ACCEL;
@@ -82,8 +82,8 @@ public final class CelestialGravity {
     public static final double TURN_ON = 0.10;
     public static final double TURN_OFF = 0.07;
     /**
-     * The priority of the bodies' field among a gravity capability's effects: above the dimension's own gravity (100),
-     * below Surface Cling (500), plating (about 1000 less the distance), cores (990 less it) and normalizers (1010).
+     * The priority of the bodies' field among a gravity capability's effects: above the potions (1 and up), below
+     * Surface Cling (500), plating (about 1000 less the distance), cores (990 less it) and normalizers (1010).
      */
     public static final double PRIORITY = 200.0;
     /** A core's turn ({@code GravityCoreBlockEntity}): world momentum kept on entry, the view turned, 300 ms. */
@@ -197,7 +197,7 @@ public final class CelestialGravity {
     /**
      * A body's settings as they are now. Read here rather than from {@code Body.settings()}: Camafy's body snapshot is
      * refreshed when Genesis's clock moves, and that clock stands still with {@code doDaylightCycle} off, so a
-     * {@code /planet gravity} change only reached the snapshot once time moved again (harness {@code gu_celestial}).
+     * {@code /planet gravity} change would only reach the snapshot once time moved again.
      */
     public static CelestialSettings.Entry settings(Celestials.Body body) {
         return CelestialSettings.of(body.id());
@@ -455,7 +455,7 @@ public final class CelestialGravity {
             }
         }
         // force only: never on top of a field (the bodies' own one fading out after a turn included)
-        else if (pull == Vec3.ZERO || comp.isInField() || foreignMotion || !movesHere(entity)) {
+        else if (pull == Vec3.ZERO || comp.pulledThoughWeightless() || foreignMotion || !movesHere(entity)) {
             return;
         }
         Vec3 accel = pull.scale(entity instanceof LivingEntity ? BASE : GravityCapabilityImpl.vanillaGravity(entity));
@@ -480,7 +480,7 @@ public final class CelestialGravity {
         EntityState state = comp.celestial;
         Vec3 pull = state.pull;
         // while it turns the frame the pull is a field, and the field is what the bridge reports
-        if (pull == Vec3.ZERO || state.turning || comp.isInField() || entity.level().getGameTime() - state.tick > 1
+        if (pull == Vec3.ZERO || state.turning || comp.pulledThoughWeightless() || entity.level().getGameTime() - state.tick > 1
             || !Celestials.isSpace(entity.level())) {
             return null;
         }
@@ -497,11 +497,10 @@ public final class CelestialGravity {
 
     /**
      * Whether the entity has no gravity of its own in Genesis's space, so the bodies' pull is all it feels: Genesis flags
-     * everything there no-gravity, unless the "Genesis x Ad Astra" add-on (in the owner's main pack) cancels that flag
-     * and has Ad Astra make the world weightless instead. Checking the flag alone, nothing in that pack was ever pulled
-     * or turned (only ships, which don't go through it): the owner's "celestial bodies are pulling with gravity, but are
-     * not rotating entities towards them", 2026-10-30. {@code -Dgravityunbound.celestialAdAstraWeightless=false} goes
-     * back to the flag alone for an A/B.
+     * everything there no-gravity, unless the "Genesis x Ad Astra" add-on cancels that flag and has Ad Astra make the
+     * world weightless instead. Checking the flag alone, nothing would be pulled or turned with that add-on installed
+     * (only ships, which don't go through it). {@code -Dgravityunbound.celestialAdAstraWeightless=false} goes back to the
+     * flag alone to compare.
      */
     private static boolean weightlessHere(Entity entity) {
         if (entity.isNoGravity()) {

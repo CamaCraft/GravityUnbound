@@ -70,13 +70,11 @@ import net.minecraftforge.server.ServerLifecycleHooks;
  * by {@link #touchingCluster}), is part of that body and its weight goes
  * to the field's ship, so a free core ship with planks round it falls with
  * them as one body and a resting or held core keeps them round it without
- * sagging (2026-10-12). A held ship NOT touching it keeps as much of the
- * world's gravity as its carrier is falling ({@link CarrierMotion}) and
- * loads nothing: on 2026-10-12 every held ship's weight went to the
- * field's ship, a raft resting on the ground in a core's field included,
- * and the core went down at g times one plus the held mass over its own:
- * "When I turn a gravity core into a ship, it is pulled towards the ground
- * extremely fast" (3.4 g measured, harness gr3_core_fall). Shared between
+ * sagging. A held ship NOT touching it keeps as much of the world's
+ * gravity as its carrier is falling ({@link CarrierMotion}) and loads
+ * nothing: if every held ship's weight went to the field's ship, a raft
+ * resting on the ground in a core's field included, a core turned into a
+ * ship would be pulled to the ground at several g. Shared between
  * the fields holding a ship by how hard each pulls; a world-mounted
  * field's share neither falls nor carries.
  *
@@ -185,12 +183,10 @@ public final class GravityCoreForceInducer {
      * since the list it last latched, and at least {@link #EXPIRY_PHYS_TICKS}
      * physics ticks. Counted in game ticks because VS's physics thread doesn't
      * wait for the game thread (VS's synchronizePhysics is off by default): it
-     * goes on stepping through a server lag spike, and when the hold expired
-     * after ten physics ticks (170 ms) with no new list, every ship a field
-     * held dropped out of it at once in any spike that long, fell for a moment
-     * and was pulled back when the server caught up (the owner's cluster of
-     * planks round a core ship, at each physgun grab). A stalled or paused
-     * server ticks no game ticks, so a hold now lasts through it.
+     * goes on stepping through a server lag spike, and a hold counted in physics
+     * ticks alone would drop every held ship in any spike that long, to fall
+     * for a moment and be pulled back when the server caught up. A stalled or
+     * paused server ticks no game ticks, so a hold lasts through it.
      */
     private static final int EXPIRY_GAME_TICKS = 2;
 

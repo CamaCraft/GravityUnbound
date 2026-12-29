@@ -145,8 +145,8 @@ public class GravityConfig
         GravityConfig.idleEntityFastPaths = config.comment(
             "whether an entity whose gravity is plain vanilla and whose frame is settled (no field, no plating, no ship, no",
             "gravity item, effect or enchantment, not riding anything rotated) skips the per-tick work that could not change",
-            "anything: the gravity-effect gathering and the frame chase. Every entity ticked that work before (2026-10-15:",
-            "Gravity Unbound was 4.8% of the server thread with 360 idle mobs and no field in the world). A field, item,",
+            "anything: the gravity-effect gathering and the frame chase. With 360 idle mobs and no field in the world",
+            "that work is about 5% of the server thread. A field, item,",
             "effect, vehicle or ship reaching the entity ends the fast path the same tick. Off: every tick as before.",
             "-Dgravityunbound.idleFastPaths=false forces it off for a run.")
             .define("idleEntityFastPaths", true);

@@ -1,12 +1,13 @@
 modLoader="javafml"
 loaderVersion="[47,)"
 license="${mod_license}"
-issueTrackerURL="https://github.com/Camawama/GravityUnbound/issues"
+issueTrackerURL="https://github.com/CamaCraft/GravityUnbound/issues"
 
 [[mods]]
 modId="gravityunbound"
 version="${mod_version}"
 displayName="Gravity Unbound"
+displayURL="https://github.com/CamaCraft/GravityUnbound"
 credits="original mod by Gaider10, fork by qouteall, forge fork by min01"
 authors="cama"
 displayTest="MATCH_VERSION"

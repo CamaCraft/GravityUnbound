@@ -147,7 +147,7 @@ public abstract class VSEntityDraggerMixin {
     }
 
     /**
-     * WHERE THE CARRY STARTS, for a rider held to the ship.
+     * Where the carry starts, for a rider held to the ship.
      *
      * On the client VS carries a dragged entity from where it STARTED the
      * tick ({@code xo/yo/zo}) and adds the entity's own step for the tick on
@@ -159,10 +159,8 @@ public abstract class VSEntityDraggerMixin {
      * walking rider off to the side of where they looked, against the spin
      * (57 degrees at 20 rad/s), while each frame slid the camera along the
      * look direction and then snapped it sideways at the tick boundary:
-     * walking on fast-spinning plating stuttered and veered. Measured with the
-     * pack harness (ride_*): the camera's speed jumped by 35 player heights
-     * per second at every tick boundary at 5 rad/s, 70 at 10 and 130 at 20,
-     * against a walking speed of 2 to 4.
+     * walking on fast-spinning plating stuttered and veered, with a jump in the
+     * camera's speed at every tick boundary.
      *
      * An attached rider takes its step in the ship's frame (the frame carries
      * the ship's rotation, and the step collided with the ship where the ship
@@ -245,7 +243,7 @@ public abstract class VSEntityDraggerMixin {
         if (comp.isShipAttached()) {
             // living or not: an attached rider's frame carries the ship's whole turn (twist included), and its yaw
             // is its heading in that frame. VS's world-yaw delta is a projection that wanders on a ship that rolls
-            // or pitches; adding it here turned a parked car against its deck (the owner's video of 2026-09-30).
+            // or pitches; adding it here would turn a parked car against its deck.
             return currentYaw;
         }
         if (comp.isVisuallyDefault()) {

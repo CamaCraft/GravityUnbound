@@ -120,7 +120,7 @@ public final class GuGravityProvider implements GravityProvider {
             return true;
         }
         GravityCapabilityImpl comp = GravityChangerAPI.getGravityComponentOrNull(entity);
-        if (comp == null || !comp.isInField()) {
+        if (comp == null || !comp.pulledThoughWeightless()) {
             return false;
         }
         if (!(entity instanceof LivingEntity living)) {
@@ -247,8 +247,12 @@ public final class GuGravityProvider implements GravityProvider {
         // A vehicle another client drives (an Automobility car on the plating) is placed on the
         // server from its driver's packets, never moved down onto the deck by the server itself, so
         // vanilla's onGround stays false for it; the field it is attached to holds it all the same.
+        // A server also moves its copy of a player once a tick, on a moving ship against a deck that is already
+        // somewhere else, so that copy is "in the air" until the next packet: what the player's own client said last
+        // counts there.
         boolean held = entity.onGround()
-            || (!(entity instanceof net.minecraft.world.entity.player.Player) && comp.isShipAttached());
+            || (!(entity instanceof net.minecraft.world.entity.player.Player) && comp.isShipAttached())
+            || (entity instanceof net.minecraft.server.level.ServerPlayer && comp.clientOnGround && !entity.isPassenger());
         if (comp.lastPlatingFieldTick != Long.MIN_VALUE && sincePlating >= 0 && sincePlating <= PLATING_HOLD_TICKS
                 && held) {
             return true;

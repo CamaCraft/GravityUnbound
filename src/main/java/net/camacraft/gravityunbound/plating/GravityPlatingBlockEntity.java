@@ -410,13 +410,11 @@ public class GravityPlatingBlockEntity extends BlockEntity
 
     @Override
     public CompoundTag getUpdateTag() {
-        // A chunk packet carries a block entity's data only when its update tag is NOT EMPTY (vanilla's
+        // A chunk packet carries a block entity's data only when its update tag is not empty (vanilla's
         // BlockEntityInfo sends null for an empty one, and the client then never loads its copy). A plate whose sides
-        // were never filled in - set without its item: setBlock, a schematic, a ship assembled before the plate's first
-        // tick - had nothing to save, so a client that got its chunk in that window kept a copy that waited for data
-        // forever (dataInitialized) and held nobody: on that client the ship's whole field was gone. The player stood
-        // there unheld, a parked car looked right only because its frame comes from the server, and a car the player
-        // got into was driven by that client with plain down (harness car_roll_space, about one run in six). The
+        // were never filled in (set without its item: setBlock, a schematic, a ship assembled before the plate's first
+        // tick) has nothing to save, so a client that got its chunk in that window would keep a copy that waits for
+        // data forever (dataInitialized) and holds nobody: on that client the ship's whole field would be gone. The
         // defaults the server's first tick would fill in go into the packet instead.
         fillMissingSides();
         CompoundTag tag = new CompoundTag();
@@ -595,7 +593,7 @@ public class GravityPlatingBlockEntity extends BlockEntity
 
         if (ship != null) {
             searchBox = VsTyped.shipBoxToWorld(ship, roughBox);
-            // the server's bodies on a moving ship still stand on its pose of the last tick (ShipCarriedPose): look
+            // the server's place for a player on a moving ship lags behind the ship's pose (ShipCarriedPose): look
             // for them where the field was then too
             entitySearchBox = net.camacraft.gravityunbound.util.ShipCarriedPose.worldBoxWithCarried(
                     ship, roughBox, searchBox, !world.isClientSide());
@@ -618,6 +616,9 @@ public class GravityPlatingBlockEntity extends BlockEntity
                     : net.camacraft.gravityunbound.util.GCUtil.safeFieldEntityQuery(
                             world, entitySearchBox, EntityTags::canChangeGravity, be.cachedEntities
                     );
+            if (ship != null) {
+                entities = net.camacraft.gravityunbound.util.ShipCarriedPose.withRiders(world, ship, roughBox, entities);
+            }
             be.cachedEntities = entities;
             // phase-offset by position hash so half the plates refresh on
             // even ticks and half on odd ones
@@ -647,9 +648,9 @@ public class GravityPlatingBlockEntity extends BlockEntity
                 continue;
             }
             Vec3 entityGravityDir = comp.getCurrGravityDirectionVec();
-            // the body's place on the ship: on the server a body the ship carries is read against the ship's pose of
-            // the last tick, the pose its position was set with (ShipCarriedPose); against the current one it is a
-            // tick of the ship's motion behind its place, off the plating at speed
+            // the body's place on the ship: on the server a carried player is read where its client reported it
+            // (ShipCarriedPose); against the ship's current pose it is up to a tick and a half of the ship's motion
+            // behind its place, off the plating at speed
             org.joml.Matrix4dc entityToShip = ship == null ? null
                     : net.camacraft.gravityunbound.util.ShipCarriedPose.worldToShipFor(entity, ship);
 
@@ -816,8 +817,8 @@ public class GravityPlatingBlockEntity extends BlockEntity
             // (mobs, items). Capsule players handle inner corners by rotating
             // their frame onto the wall instead; with the smooth transition
             // the auto-jump's trigger condition stayed true for many ticks in
-            // a row, stacking its 0.4-block hop every tick — the "walking from
-            // floor plating onto wall plating launches me into the air" bug.
+            // a row, stacking its 0.4-block hop every tick: walking from floor
+            // plating onto wall plating launched the player into the air.
             if (controlsEntity
                 && GravityConfig.autoJumpOnGravityPlateInnerCorner.get()
                 && !comp.useCapsuleCollision()
@@ -1166,13 +1167,11 @@ public class GravityPlatingBlockEntity extends BlockEntity
      * gravity handling.
      *
      * LIVING entities are excluded: applyFieldPullDeficit already supplies
-     * their FULL intended pull every field tick (round 68/70 — an active
-     * field owns gravity, no-gravity zero-g dimensions included), so this
-     * force on top DOUBLED the pull — and it stacked once more for EVERY
-     * plate whose field contains the entity (a plated floor is many plates,
-     * each within its 1-block bleed of the player). Scale-1 ships showed the
-     * full slam; scaled ships hid it, because transformDirection through the
-     * scaled ship matrix shrank the redundant force by the ship scale.
+     * their full intended pull every field tick (an active field owns
+     * gravity, no-gravity zero-g dimensions included), so this force on top
+     * would double the pull, and stack once more for every plate whose field
+     * contains the entity (a plated floor is many plates, each within its
+     * 1-block bleed of the player).
      */
     private static void gravityunbound$applyArtificialGravityForce(
             Level world, @Nullable Ship ship, GravityPlatingBlockEntity be,
